@@ -10,6 +10,21 @@ export const ZONES = [
 export const TYPES = ["light", "camera", "solar", "washer", "switch", "sensor"];
 export const INTEGRATIONS = ["home_assistant", "tuya", "smartthings", "mock"];
 export const ICONS = ["bulb", "lamp", "spot", "camera", "sun", "washer", "plug", "thermo", "door", "fan"];
+// Alleen publieke https-URLs: geen loopback, privé/link-local ranges of hostnamen zonder punt.
+export function publicHttpsUrl(v) {
+  let u;
+  try { u = new URL(v); } catch { return false; }
+  if (u.protocol !== "https:" || u.username || u.password) return false;
+  const host = u.hostname.toLowerCase();
+  if (host.includes(":") || host.startsWith("[")) return false; // IPv6-literals weigeren
+  if (host === "localhost" || /\.(local|internal|localdomain|lan|home|arpa)$/.test(host) || !host.includes(".")) return false;
+  const m = host.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
+  if (m) {
+    const [a, b] = [Number(m[1]), Number(m[2])];
+    if (a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224) return false;
+  }
+  return true;
+}
 const CONFIG_KEYS = ["todayEntityId", "remainingEntityId", "snapshotUrl", "unit"];
 
 export function defaultConfig() {
@@ -60,7 +75,7 @@ export function sanitizeConfig(input, prev) {
     for (const k of CONFIG_KEYS) {
       const v = str(d.config?.[k], 300);
       if (!v) continue;
-      if (k === "snapshotUrl") { if (!/^https?:\/\/[^\s]+$/i.test(v)) throw new Error("snapshotUrl moet http(s) zijn."); }
+      if (k === "snapshotUrl") { if (!publicHttpsUrl(v)) throw new Error("snapshotUrl moet een publiek https-adres zijn."); }
       else if (k !== "unit" && !ENTITY.test(v)) throw new Error(`Ongeldige ${k}.`);
       config[k] = v;
     }

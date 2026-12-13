@@ -1,4 +1,6 @@
 // functions/_huis/ha.js — Home Assistant REST-proxy (HA_URL + HA_TOKEN).
+import { publicHttpsUrl } from "./config.js";
+
 const ACTION_DOMAINS = new Set(["light", "switch", "input_boolean", "fan"]);
 
 export const haReady = (env) => Boolean(env.HA_URL && env.HA_TOKEN && /^https?:\/\//.test(env.HA_URL));
@@ -76,7 +78,7 @@ export async function snapshot(env, d) {
   let res;
   if (d.integration === "home_assistant" && haReady(env) && d.entityId.startsWith("camera.")) {
     res = await haFetch(env, `/api/camera_proxy/${encodeURIComponent(d.entityId)}`, {}, 8000);
-  } else if (d.config?.snapshotUrl) {
+  } else if (d.config?.snapshotUrl && publicHttpsUrl(d.config.snapshotUrl)) {
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), 8000);
     try { res = await fetch(d.config.snapshotUrl, { signal: ctrl.signal, redirect: "error" }); } finally { clearTimeout(t); }
