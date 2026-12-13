@@ -4,6 +4,7 @@ import { ICON_NAMES, ICON_LABELS, DEFAULT_ICON } from "./icons.js";
 import { S, zone, emit } from "./store.js";
 import { api } from "./api.js";
 import { saveConfig } from "./config.js";
+import { linkedLabel, CFG_KEYS } from "./linked.js";
 
 let editing = null; // device-object of null (= nieuw)
 const form = () => $("#dev-form");
@@ -12,12 +13,28 @@ export function initEditor() {
   const f = form();
   f.icon.replaceChildren(h("option", { value: "", text: "Standaard" }), ...ICON_NAMES.map((n) => h("option", { value: n, text: ICON_LABELS[n] })));
   f.type.addEventListener("change", () => { if (!editing) f.zoneId.value = ["solar", "washer"].includes(f.type.value) ? "" : zone().id; showExtras(); });
+  f.linkedId.addEventListener("change", onPickLinked);
   f.addEventListener("submit", onSubmit);
   $("#dev-delete").addEventListener("click", onDelete);
   $("#add-device").addEventListener("click", () => openEditor(null));
   $("#upload-plan").addEventListener("click", () => $("#plan-file").click());
   $("#plan-file").addEventListener("change", onPlanFile);
   $("#delete-plan").addEventListener("click", onPlanDelete);
+}
+
+// Velden die uit een gekoppeld apparaat komen zijn vergrendeld zolang er een gekozen is.
+const LOCKED = ["name", "type", "integration", "entityId", ...CFG_KEYS];
+function lockFields(on) { for (const k of LOCKED) form()[k].disabled = on; }
+
+function onPickLinked() {
+  const f = form();
+  const l = (S.config.linked || []).find((x) => x.id === f.linkedId.value);
+  lockFields(!!l);
+  if (!l) return;
+  f.name.value = l.name; f.type.value = l.type; f.integration.value = l.integration; f.entityId.value = l.entityId || "";
+  for (const k of CFG_KEYS) f[k].value = l.config?.[k] || "";
+  if (!editing) f.zoneId.value = ["solar", "washer"].includes(l.type) ? "" : zone().id;
+  showExtras();
 }
 
 function showExtras() {
@@ -29,6 +46,8 @@ export function openEditor(d) {
   editing = d;
   const f = form();
   f.zoneId.replaceChildren(h("option", { value: "", text: "— Statusbalk (geen plattegrond) —" }), ...S.config.zones.map((z) => h("option", { value: z.id, text: z.name })));
+  const linked = S.config.linked || [];
+  f.linkedId.replaceChildren(h("option", { value: "", text: "Demo of handmatig invullen" }), ...linked.map((l) => h("option", { value: l.id, text: linkedLabel(l) })));
   $("#dev-title").textContent = d ? "Apparaat wijzigen" : "Nieuw apparaat";
   $("#dev-delete").hidden = !d;
   $("#dev-error").hidden = true;
@@ -36,6 +55,8 @@ export function openEditor(d) {
   f.name.value = v.name; f.type.value = v.type; f.icon.value = v.icon || ""; f.zoneId.value = v.zoneId;
   f.integration.value = v.integration; f.entityId.value = v.entityId;
   for (const k of ["todayEntityId", "remainingEntityId", "snapshotUrl", "unit"]) f[k].value = v.config?.[k] || "";
+  f.linkedId.value = linked.some((l) => l.id === v.linkedId) ? v.linkedId : "";
+  lockFields(!!f.linkedId.value);
   showExtras();
   $("#dev-dlg").showModal();
   f.name.focus();
@@ -49,12 +70,15 @@ async function onSubmit(e) {
   const type = f.type.value;
   const config = {};
   for (const k of ["todayEntityId", "remainingEntityId", "snapshotUrl", "unit"]) if (f[k].value.trim() && f[k].closest("[data-for]")?.dataset.for === type) config[k] = f[k].value.trim();
-  const vals = { name, type, icon: f.icon.value, zoneId: f.zoneId.value, integration: f.integration.value, entityId: f.entityId.value.trim(), config };
+  const linkedId = f.linkedId.value;
+  const vals = { linkedId, name, type, icon: f.icon.value, zoneId: f.zoneId.value, integration: f.integration.value, entityId: f.entityId.value.trim(), config };
   if (editing) {
     const zoneChanged = vals.zoneId !== editing.zoneId;
     Object.assign(editing, vals);
+    if (!linkedId) delete editing.linkedId;
     if (zoneChanged) { editing.xPercent = 50; editing.yPercent = 50; }
   } else {
+    if (!linkedId) delete vals.linkedId;
     S.config.devices.push({ id: `d-${crypto.randomUUID().slice(0, 12)}`, xPercent: 50, yPercent: 50, ...vals });
   }
   $("#dev-dlg").close();

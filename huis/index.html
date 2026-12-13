@@ -20,6 +20,7 @@
     <h1 class="brand"><span class="brand-dot" aria-hidden="true"></span>Huis</h1>
     <div class="top-actions" id="top-actions" hidden>
       <button type="button" class="btn btn--ghost" id="edit-toggle" aria-pressed="false"><span class="btn-label">Indeling &amp; apparaten beheren</span></button>
+      <button type="button" class="btn btn--ghost" id="linked-btn"><span class="btn-label">Apparaten koppelen</span></button>
       <button type="button" class="btn btn--icon" id="settings-btn" aria-label="Instellingen: apparaten en sessies" data-icon="gear"></button>
     </div>
   </header>
@@ -84,6 +85,8 @@
     <form id="dev-form" novalidate>
       <div class="dlg-head"><h2 id="dev-title" class="card-title">Apparaat</h2>
         <button type="button" class="btn btn--icon" data-close aria-label="Sluiten" data-icon="close"></button></div>
+      <label class="field"><span>Gekoppeld apparaat</span><select name="linkedId" aria-describedby="dev-linked-hint"></select></label>
+      <p class="muted" id="dev-linked-hint">Kies een vooraf gekoppeld apparaat om naam, type en koppeling over te nemen, of vul alles zelf in (Demo of handmatig).</p>
       <label class="field"><span>Naam</span><input name="name" maxlength="60" required></label>
       <div class="row">
         <label class="field"><span>Type</span><select name="type">
@@ -108,6 +111,38 @@
         <span class="grow"></span>
         <button type="button" class="btn btn--ghost" data-close><span class="btn-label">Annuleren</span></button>
         <button type="submit" class="btn btn--primary"><span class="btn-label">Opslaan</span></button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Gekoppelde apparaten: vooraf koppelen, daarna plaatsen -->
+  <dialog id="link-dlg" class="dlg dlg--wide" aria-labelledby="link-title">
+    <div class="dlg-head"><h2 id="link-title" class="card-title">Apparaten koppelen</h2>
+      <button type="button" class="btn btn--icon" data-close aria-label="Sluiten" data-icon="close"></button></div>
+    <p class="muted">Koppel apparaten hier één keer. Daarna kies je ze bij &lsquo;Nieuw apparaat&rsquo; uit een lijst en plaats je ze op de plattegrond.</p>
+    <ul class="sessions" id="linked-list"></ul>
+    <p class="muted" id="linked-empty" hidden>Nog geen gekoppelde apparaten.</p>
+    <form id="link-form" novalidate>
+      <h3 class="sub-title" id="link-form-title">Nieuw gekoppeld apparaat</h3>
+      <label class="field"><span>Naam</span><input name="name" maxlength="60" required></label>
+      <div class="row">
+        <label class="field"><span>Type</span><select name="type">
+          <option value="light">Lamp</option><option value="camera">Camera</option><option value="solar">Zonnepanelen</option>
+          <option value="washer">Wasmachine</option><option value="switch">Schakelaar</option><option value="sensor">Sensor</option></select></label>
+        <label class="field"><span>Bron / koppeling</span><select name="integration">
+          <option value="mock">Demo (mock)</option><option value="home_assistant">Home Assistant</option>
+          <option value="tuya">Tuya (nog niet actief)</option><option value="smartthings">SmartThings (nog niet actief)</option></select></label>
+      </div>
+      <label class="field"><span>Entity-ID</span><input name="entityId" maxlength="120" placeholder="light.woonkamer" autocomplete="off" spellcheck="false"></label>
+      <label class="field" data-for="solar"><span>Dagopbrengst-entiteit (optioneel)</span><input name="todayEntityId" maxlength="120" placeholder="sensor.solar_energy_today" spellcheck="false"></label>
+      <label class="field" data-for="washer"><span>Resttijd-entiteit (optioneel)</span><input name="remainingEntityId" maxlength="120" placeholder="sensor.wasmachine_resttijd" spellcheck="false"></label>
+      <label class="field" data-for="camera"><span>Snapshot-URL (publiek https)</span><input name="snapshotUrl" type="url" maxlength="300" placeholder="https://…/snapshot.jpg" spellcheck="false" autocomplete="off"></label>
+      <label class="field" data-for="sensor"><span>Eenheid (optioneel)</span><input name="unit" maxlength="12" placeholder="°C"></label>
+      <p class="form-error" id="link-error" role="alert" hidden></p>
+      <div class="dlg-actions">
+        <button type="button" class="btn btn--ghost" id="link-cancel" hidden><span class="btn-label">Bewerken annuleren</span></button>
+        <span class="grow"></span>
+        <button type="submit" class="btn btn--primary" id="link-submit"><span class="btn-label">Koppeling toevoegen</span></button>
       </div>
     </form>
   </dialog>

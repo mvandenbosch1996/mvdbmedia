@@ -15,3 +15,15 @@ export function saveConfig({ quiet = false } = {}) {
   });
   return chain;
 }
+
+// Zoals saveConfig, maar geeft fouten door aan de aanroeper en past S.config pas aan na succes.
+export function persistConfig(cfg) {
+  const run = chain.then(async () => {
+    const saved = await api.saveConfig(cfg);
+    S.config = saved;
+    emit();
+    return saved;
+  });
+  chain = run.catch(() => {});
+  return run;
+}

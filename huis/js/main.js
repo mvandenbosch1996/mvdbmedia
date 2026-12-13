@@ -8,12 +8,13 @@ import { renderPanel } from "./panel.js";
 import { initDialogs, initLightDialog } from "./dialogs.js";
 import { initEditor } from "./editor.js";
 import { initSettings, guessName } from "./settings.js";
+import { initLinked } from "./linked.js";
 
 const POLL_MS = 10000;
 let pollTimer = null, started = false;
 
 $$("[data-icon]").forEach((el) => el.prepend(svg(el.dataset.icon)));
-initDialogs(); initLightDialog(); initEditor(); initSettings();
+initDialogs(); initLightDialog(); initEditor(); initSettings(); initLinked();
 
 // ---- weergave ----
 function renderTabs() {
