@@ -4,6 +4,7 @@
   "use strict";
 
   const B = window.Belasting;
+  const T = window.BoekTools;
   const nu = new Date();
   const huidigJaar = nu.getFullYear();
   const vandaagIso = () => new Date(nu.getTime() - nu.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -13,6 +14,10 @@
     boek: null,
     tab: "btw",
     filter: { omzet: 0, kosten: 0 },
+    // Zoeken & filteren per tabel; kwartaal en bedrijf staan in filter / bedrijf.
+    zoek: { omzet: { zoek: "", type: "", zonderBijlage: false }, kosten: { zoek: "", type: "", zonderBijlage: false } },
+    periode: "kwartaal",
+    exportPeriode: 0,
     bedrijf: "alles",
     omzetDatumHandmatig: false,
     voorStartHandmatig: false,
@@ -112,11 +117,108 @@
     if (!state.boek) return;
     const c = berekeningen();
     renderKpi(c);
+    renderReservering(c);
     renderKwartalen(c.jaar);
+    renderExport();
     renderFilters();
+    renderLijsten();
+    renderIb(c);
+  }
+
+  function renderLijsten() {
     renderOmzet();
     renderKosten();
-    renderIb(c);
+    renderVergelijking("omzet");
+    renderVergelijking("kosten");
+  }
+
+  // ---------- btw-reservering (dashboard) ----------
+  const STATUS_TEKST = { voldaan: "Voldaan", ingediend: "Ingediend", open: "Aangifte open" };
+  function renderReservering({ jaar }) {
+    const r = T.btwReservering(jaar, state.boek.aangiften, state.jaar);
+    const deel = isDeel();
+    const naam = deel ? esc(state.bedrijf) : "";
+    let sub;
+    if (r.volgendeDeadline) sub = `Volgende aangifte: Q${r.volgendeKwartaal}, uiterlijk ${datumNl(r.volgendeDeadline)}`;
+    else if (r.teBetalen > 0) sub = "Nog te betalen";
+    else sub = "Niets te reserveren";
+    const terug = r.terugTeKrijgen > 0 ? `<div class="kpi-sub">Daarnaast ${euro(r.terugTeKrijgen)} terug te krijgen</div>` : "";
+    const lijst = r.kwartalen.map((k) => {
+      let tekst, klasse = "";
+      if (!k.heeftData) { tekst = "Geen cijfers"; klasse = "dim"; }
+      else if (k.status === "voldaan") { tekst = k.saldo < 0 ? "Ontvangen" : "Voldaan"; klasse = "ontvangen"; }
+      else { tekst = STATUS_TEKST[k.status] + (k.saldo < 0 ? " · te ontvangen" : k.saldo > 0 ? " · te betalen" : ""); }
+      const bedrag = !k.heeftData ? "—" : euro(Math.abs(k.saldo));
+      const bedragKlasse = !k.heeftData || k.status === "voldaan" ? "" : k.saldo > 0 ? "betalen" : k.saldo < 0 ? "ontvangen" : "";
+      return `<li class="res-kw${k.openstaand ? " openstaand" : ""}"><span class="res-q">Q${k.kwartaal}</span>` +
+        `<span class="res-status ${klasse}">${tekst}</span><span class="res-bedrag ${bedragKlasse}">${bedrag}</span></li>`;
+    }).join("");
+    $("reservering").innerHTML =
+      `<div class="res-kop"><h2>BTW-reservering ${state.jaar}${naam ? ` · ${naam}` : ""}</h2>` +
+        (deel ? `<span class="badge b-bedrijf kampr">Indicatie</span>` : "") + `</div>` +
+      `<div class="res-grid"><div class="res-totaal"><div class="kpi-label">Reserveer voor btw</div>` +
+        `<div class="kpi-waarde ${r.teBetalen > 0 ? "betalen" : ""}">${euro(r.teBetalen)}</div>` +
+        `<div class="kpi-sub">${esc(sub)}</div>${terug}</div>` +
+        `<ul class="res-lijst" aria-label="Btw per kwartaal">${lijst}</ul></div>` +
+      (deel ? `<p class="hint">Indicatie voor ${naam}. De btw-aangifte loopt over beide bedrijven samen; kies 'Alles' voor het bedrag dat je werkelijk reserveert.</p>` : "");
+  }
+
+  // ---------- zoeken & filteren ----------
+  const perDatum = (a, b) => String(b.datum).localeCompare(String(a.datum));
+  const zoekActief = (tabel) => { const z = state.zoek[tabel]; return !!(z.zoek.trim() || z.type || z.zonderBijlage); };
+  const basisRijen = (tabel) => T.filterRijen(tabel, state.boek[tabel], { kwartaal: state.filter[tabel], bedrijf: state.bedrijf });
+  const selectie = (tabel) =>
+    T.filterRijen(tabel, state.boek[tabel], { kwartaal: state.filter[tabel], bedrijf: state.bedrijf, ...state.zoek[tabel] }).sort(perDatum);
+
+  function renderZoekbalk(tabel, aantalSel) {
+    const basis = basisRijen(tabel);
+    const zonder = basis.filter((r) => !T.heeftBijlage(tabel, r)).length;
+    const z = state.zoek[tabel];
+    const knop = $("zb-" + tabel);
+    knop.setAttribute("aria-pressed", String(z.zonderBijlage));
+    $("zbn-" + tabel).textContent = zonder;
+    knop.setAttribute("aria-label", `Zonder bijlage: ${zonder} ${zonder === 1 ? "regel" : "regels"}`);
+    $("teller-" + tabel).textContent = zoekActief(tabel) ? `${aantalSel} van ${basis.length} regels` : `${basis.length} ${basis.length === 1 ? "regel" : "regels"}`;
+    $("reset-" + tabel).hidden = !(zoekActief(tabel) || state.filter[tabel]);
+    $("leeg-" + tabel).textContent = zoekActief(tabel) ? "Geen regels die aan deze zoekopdracht of filters voldoen." : `Geen ${tabel === "omzet" ? "omzet" : "kosten"} in deze selectie.`;
+  }
+
+  function resetZoek(tabel) {
+    state.zoek[tabel] = { zoek: "", type: "", zonderBijlage: false };
+    state.filter[tabel] = 0;
+    $("zoek-" + tabel).value = "";
+    $("type-" + tabel).value = "";
+    renderFilters();
+    renderLijsten();
+  }
+
+  // ---------- kwartaal- & maandvergelijking ----------
+  const pctMarge = (m) => (m === null ? "—" : (m * 100).toLocaleString("nl-NL", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + "%");
+  function renderVergelijking(tabel) {
+    const data = B.filterBoek(state.boek, state.bedrijf);
+    const v = T.periodeVergelijking(data, state.jaar, state.periode, state.filter[tabel]);
+    const verschilKl = (n) => (n < 0 ? " negatief" : "");
+    const rijen = v.rijen.map((r) =>
+      `<tr${r.actief ? ' class="actief"' : ""}><td data-label="Periode">${r.label}</td><td class="r${tabel === "omzet" ? " fk" : ""}" data-label="Omzet">${euro(r.omzet)}</td>` +
+      `<td class="r${tabel === "kosten" ? " fk" : ""}" data-label="Kosten">${euro(r.kosten)}</td>` +
+      `<td class="r${verschilKl(r.verschil)}" data-label="Verschil">${euro(r.verschil)}</td><td class="r" data-label="Marge">${pctMarge(r.marge)}</td></tr>`).join("");
+    const t = v.totaal;
+    const deel = isDeel() ? ` · ${esc(state.bedrijf)}` : "";
+    const noot = [];
+    if (isDeel()) noot.push("Deelcijfer; de btw-aangifte loopt over beide bedrijven samen.");
+    if (state.periode === "maand" && v.aangifteKwartalen.length) noot.push(`Q${v.aangifteKwartalen.join(", Q")} komt uit de ingediende aangifte en heeft geen maandcijfers.`);
+    if (state.filter[tabel]) noot.push(`Beperkt tot Q${state.filter[tabel]} (kwartaalfilter).`);
+    const knop = (p, tekst) => `<button class="seg" type="button" data-periode="${p}" aria-pressed="${state.periode === p}">${tekst}</button>`;
+    const el = $("vergelijk-" + tabel);
+    el.innerHTML =
+      `<div class="vergelijk-kop"><h3>${state.periode === "maand" ? "Maand" : "Kwartaal"}vergelijking ${state.jaar}${deel}</h3>` +
+        `<div class="bedrijfkeuze" role="group" aria-label="Periode">${knop("kwartaal", "Kwartaal")}${knop("maand", "Maand")}</div></div>` +
+      `<div class="scroll"><table class="compact"><caption class="vh">Omzet, kosten en verschil per ${state.periode}</caption>` +
+      `<thead><tr><th>Periode</th><th class="r">Omzet</th><th class="r">Kosten</th><th class="r">Verschil</th><th class="r">Marge</th></tr></thead>` +
+      `<tbody>${rijen}</tbody>` +
+      `<tfoot><tr><td data-label="Totaal">Totaal</td><td class="r" data-label="Omzet">${euro(t.omzet)}</td><td class="r" data-label="Kosten">${euro(t.kosten)}</td>` +
+      `<td class="r${verschilKl(t.verschil)}" data-label="Verschil">${euro(t.verschil)}</td><td class="r" data-label="Marge">${pctMarge(t.marge)}</td></tr></tfoot></table></div>` +
+      (noot.length ? `<p class="hint">${esc(noot.join(" "))}</p>` : "");
   }
 
   function saldoTekst(saldo) {
@@ -218,7 +320,35 @@
         <label class="vink"><input type="checkbox" data-status="voldaan" data-kw="${q}"${k.voldaan ? " checked" : ""}> ${k.saldo < 0 ? "Teruggekregen" : "Voldaan"}</label>
         <div class="acties"><button class="btn btn-ghost btn-klein" type="button" data-actie="aangifte" data-kw="${q}">Aangifte vastleggen</button></div>
       </div>`}
+      ${checklistHtml(q)}
     </article>`;
+  }
+
+  // ---------- checklist voorbelasting & aangifte ----------
+  const CHECKLIST = [
+    ["bonnen", "Bonnen en facturen verwerkt"],
+    ["bijlagen", "Bijlagen gecheckt"],
+    ["verlegging", "Btw-verlegging gecheckt"],
+    ["geexporteerd", "Kwartaal geëxporteerd"],
+  ];
+  function checklistHtml(q) {
+    const c = (state.boek.checklist || {})[q] || {};
+    const klaar = CHECKLIST.filter(([s]) => c[s]).length;
+    const badge = `<span class="badge ${klaar === CHECKLIST.length ? "b-voldaan" : "b-open"}">${klaar}/${CHECKLIST.length}</span>`;
+    if (isDeel()) {
+      return `<div class="checklist"><div class="check-kop"><span class="check-titel">Checklist voorbelasting</span>${badge}</div>` +
+        `<p class="deadline">Checklist geldt voor beide handelsnamen samen (kies 'Alles' om af te vinken).</p></div>`;
+    }
+    const kosten = state.boek.kosten.filter((r) => r.kwartaal === q);
+    const zonder = kosten.filter((r) => !T.heeftBijlage("kosten", r)).length;
+    const verlegd = kosten.filter((r) => B.verlegdRegio(r)).length;
+    const hint = {
+      bijlagen: zonder ? ` <button class="btn btn-ghost btn-klein" type="button" data-actie="toon-zonder-bijlage" data-kw="${q}">${zonder} zonder bijlage</button>` : (kosten.length ? ' <span class="check-hint">alle kosten hebben een bijlage</span>' : ""),
+      verlegging: verlegd ? ` <span class="check-hint">${verlegd} verlegd</span>` : "",
+    };
+    const items = CHECKLIST.map(([s, tekst]) =>
+      `<div class="check-rij"><label class="vink"><input type="checkbox" data-check="${s}" data-kw="${q}"${c[s] ? " checked" : ""}> ${tekst}</label>${hint[s] || ""}</div>`).join("");
+    return `<fieldset class="checklist"><legend class="check-kop"><span class="check-titel">Checklist voorbelasting</span>${badge}</legend>${items}</fieldset>`;
   }
 
   function renderKwartalen(jaar) {
@@ -236,25 +366,24 @@
     }
   }
 
-  const perDatum = (a, b) => String(b.datum).localeCompare(String(a.datum));
-
   function renderOmzet() {
     const f = state.filter.omzet;
-    const rijen = state.boek.omzet.filter((r) => (!f || r.kwartaal === f) && inFilter(r)).sort(perDatum);
+    const rijen = selectie("omzet");
+    renderZoekbalk("omzet", rijen.length);
     let netto = 0, btw = 0;
     $("tbody-omzet").innerHTML = rijen.map((r) => {
       const b = Math.round(Math.round(r.netto * 100) * r.tarief / 100) / 100;
       netto += Math.round(r.netto * 100); btw += Math.round(b * 100);
       const label = esc(r.omschrijving);
       return `<tr><td data-label="Datum">${datumNl(r.datum)}</td>` +
-        `<td data-label="Omschrijving">${label}${bedrijfBadge(r)}${r.bron ? '<span class="badge b-bron">factuur</span>' : ""}${r.klant ? `<span class="klein">${esc(r.klant)}</span>` : ""}</td>` +
+        `<td data-label="Omschrijving">${label}${bedrijfBadge(r)}${r.bron ? '<span class="badge b-bron">factuur</span>' : ""}${factuurLink(r, label)}${r.klant ? `<span class="klein">${esc(r.klant)}</span>` : ""}</td>` +
         `<td data-label="Kwartaal">Q${r.kwartaal}</td><td class="r" data-label="Excl. btw">${euro(r.netto)}</td>` +
         `<td class="r" data-label="Tarief">${r.tarief}%</td><td class="r" data-label="Btw">${euro(b)}</td>` +
-        `<td class="acties-cel"><button class="btn btn-ghost btn-klein" type="button" data-actie="bewerk-omzet" data-id="${esc(r.id)}" aria-label="Bewerk ${label}">Bewerk</button> ` +
+        `<td class="acties-cel">${bijlageKnop("omzet", r, label)}<button class="btn btn-ghost btn-klein" type="button" data-actie="bewerk-omzet" data-id="${esc(r.id)}" aria-label="Bewerk ${label}">Bewerk</button> ` +
         `<button class="btn btn-ghost btn-klein btn-gevaar" type="button" data-actie="verwijder-omzet" data-id="${esc(r.id)}" aria-label="Verwijder ${label}">Verwijder</button></td></tr>`;
     }).join("");
     $("tfoot-omzet").innerHTML = rijen.length
-      ? `<tr><td colspan="3" data-label="Totaal">Totaal${f ? " Q" + f : ""}</td><td class="r" data-label="Excl. btw">${euro(netto / 100)}</td><td></td><td class="r" data-label="Btw">${euro(btw / 100)}</td><td></td></tr>` : "";
+      ? `<tr><td colspan="3" data-label="Totaal">Totaal${f ? " Q" + f : ""}${zoekActief("omzet") ? " (gefilterd)" : ""}</td><td class="r" data-label="Excl. btw">${euro(netto / 100)}</td><td></td><td class="r" data-label="Btw">${euro(btw / 100)}</td><td></td></tr>` : "";
     $("leeg-omzet").hidden = rijen.length > 0;
   }
 
@@ -273,9 +402,16 @@
     return `<a class="badge b-bron b-link" href="${esc(r.factuur_url)}" target="_blank" rel="noopener noreferrer" aria-label="Factuur of bon bij ${label} openen (nieuw tabblad)">factuur</a>`;
   }
 
+  // Snelle actie: bijlage direct bij een regel zonder bijlage uploaden (zie #snel-bon).
+  function bijlageKnop(tabel, r, label) {
+    if (T.heeftBijlage(tabel, r)) return "";
+    return `<button class="btn btn-ghost btn-klein btn-bijlage" type="button" data-actie="bijlage" data-tabel="${tabel}" data-id="${esc(r.id)}" aria-label="Bijlage toevoegen aan ${label}">+ Bijlage</button> `;
+  }
+
   function renderKosten() {
     const f = state.filter.kosten;
-    const rijen = state.boek.kosten.filter((r) => (!f || r.kwartaal === f) && inFilter(r)).sort(perDatum);
+    const rijen = selectie("kosten");
+    renderZoekbalk("kosten", rijen.length);
     let netto = 0, btw = 0;
     $("tbody-kosten").innerHTML = rijen.map((r) => {
       netto += Math.round(r.netto * 100); btw += Math.round(r.btw * 100);
@@ -284,11 +420,11 @@
         `<td data-label="Omschrijving">${label}${bedrijfBadge(r)}${r.voorStart ? '<span class="badge b-start">vóór start</span>' : ""}${verlegdBadge(r)}${factuurLink(r, label)}</td>` +
         `<td data-label="Kwartaal">Q${r.kwartaal}</td><td class="r" data-label="Excl. btw">${euro(r.netto)}</td>` +
         `<td class="r" data-label="Voorbelasting">${euro(r.btw)}${r.verlegd ? `<span class="klein">(${euro(Math.round(Math.round(r.netto * 100) * B.VERLEGD_TARIEF / 100) / 100)} verlegd)</span>` : ""}</td>` +
-        `<td class="acties-cel"><button class="btn btn-ghost btn-klein" type="button" data-actie="bewerk-kosten" data-id="${esc(r.id)}" aria-label="Bewerk ${label}">Bewerk</button> ` +
+        `<td class="acties-cel">${bijlageKnop("kosten", r, label)}<button class="btn btn-ghost btn-klein" type="button" data-actie="bewerk-kosten" data-id="${esc(r.id)}" aria-label="Bewerk ${label}">Bewerk</button> ` +
         `<button class="btn btn-ghost btn-klein btn-gevaar" type="button" data-actie="verwijder-kosten" data-id="${esc(r.id)}" aria-label="Verwijder ${label}">Verwijder</button></td></tr>`;
     }).join("");
     $("tfoot-kosten").innerHTML = rijen.length
-      ? `<tr><td colspan="3" data-label="Totaal">Totaal${f ? " Q" + f : ""}</td><td class="r" data-label="Excl. btw">${euro(netto / 100)}</td><td class="r" data-label="Voorbelasting">${euro(btw / 100)}</td><td></td></tr>` : "";
+      ? `<tr><td colspan="3" data-label="Totaal">Totaal${f ? " Q" + f : ""}${zoekActief("kosten") ? " (gefilterd)" : ""}</td><td class="r" data-label="Excl. btw">${euro(netto / 100)}</td><td class="r" data-label="Voorbelasting">${euro(btw / 100)}</td><td></td></tr>` : "";
     $("leeg-kosten").hidden = rijen.length > 0;
   }
 
@@ -558,6 +694,131 @@
 
   const num = (id) => $(id).value;
 
+  // ---------- snelle bijlage vanuit de tabel ----------
+  let snel = null;
+  function itemVoorOpslaan(tabel, r, factuurUrl) {
+    if (tabel === "omzet") {
+      return { id: r.id, datum: r.datum, omschrijving: r.omschrijving, klant: r.klant || "", netto: r.netto, tarief: r.tarief, bedrijf: B.bedrijfVan(r), factuur_url: factuurUrl };
+    }
+    const regio = B.verlegdRegio(r);
+    return {
+      id: r.id, datum: r.datum, omschrijving: r.omschrijving, bedrijf: B.bedrijfVan(r), netto: r.netto, btw: r.btw,
+      voorStart: !!r.voorStart, kwartaal: r.kwartaal, verlegd: !!regio, verlegdRegio: regio || undefined, factuur_url: factuurUrl,
+    };
+  }
+  $("snel-bon").addEventListener("change", async () => {
+    const file = $("snel-bon").files[0];
+    const doel = snel;
+    snel = null;
+    $("snel-bon").value = "";
+    if (!file || !doel) return;
+    const r = state.boek[doel.tabel].find((x) => x.id === doel.id);
+    if (!r) return;
+    let nieuweUrl = "";
+    try {
+      toon("Bijlage verwerken…");
+      const { blob } = await verwerkBon(file);
+      nieuweUrl = await uploadBon(blob);
+      await opslaan(doel.tabel + ".opslaan", { item: itemVoorOpslaan(doel.tabel, r, nieuweUrl) });
+      nieuweUrl = "";
+      toon("Bijlage toegevoegd.");
+    } catch (err) {
+      if (nieuweUrl) fetch(nieuweUrl, { method: "DELETE" }).catch(() => {});
+      toon(err.message || "Bijlage toevoegen mislukt.", "fout");
+    }
+  });
+
+  // ---------- export (CSV en PDF via afdrukoverzicht) ----------
+  const exportSel = () => ({ bedrijf: state.bedrijf, kwartaal: state.exportPeriode });
+  const periodeNaam = (q) => (q ? `Q${q} ${state.jaar}` : `heel ${state.jaar}`);
+
+  function renderExport() {
+    const sel = exportSel();
+    const { omzet, kosten } = T.exportRijen(state.boek, sel);
+    $("export-periode").value = String(state.exportPeriode);
+    const wie = isDeel() ? state.bedrijf : "MVDBmedia en Kampr samen";
+    $("export-scope").textContent = `${periodeNaam(sel.kwartaal)} · ${wie} · ${omzet.length} omzet- en ${kosten.length} kostenregels`;
+    $("export-hint").textContent = isDeel()
+      ? `Deze export bevat alleen ${state.bedrijf}. De btw-aangifte loopt over beide bedrijven samen; kies 'Alles' voor de volledige aangifte.`
+      : (sel.kwartaal ? "Een export van het hele kwartaal vinkt 'Kwartaal geëxporteerd' in de checklist automatisch af." : "");
+  }
+
+  function downloadCsv() {
+    const sel = exportSel();
+    const csv = T.bouwCsv(state.boek, sel);
+    const blob = new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = T.exportBestandsnaam(state.jaar, sel, "csv");
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    toon(`CSV gedownload (${periodeNaam(sel.kwartaal)}).`);
+    markeerGeexporteerd(sel);
+  }
+
+  // Alleen een volledige export (beide bedrijven) van één kwartaal telt voor de checklist.
+  function markeerGeexporteerd(sel) {
+    if (!sel.kwartaal || sel.bedrijf !== "alles") return;
+    if (((state.boek.checklist || {})[sel.kwartaal] || {}).geexporteerd) return;
+    probeer(() => opslaan("checklist.zet", { kwartaal: sel.kwartaal, sleutel: "geexporteerd", waarde: true }));
+  }
+
+  const dmj = (iso) => T.datumDmj(iso);
+  function bouwPrintHtml(sel) {
+    const { omzet, kosten } = T.exportRijen(state.boek, sel);
+    const jaarCalc = B.berekenJaar(B.filterBoek(state.boek, state.bedrijf));
+    const kw = jaarCalc.kwartalen.filter((k) => !sel.kwartaal || k.kwartaal === sel.kwartaal);
+    const deel = isDeel();
+    const wie = deel ? state.bedrijf : "MVDBmedia en Kampr";
+    const c = (n) => Math.round(Number(n) * 100);
+    let sO = 0, s5a = 0, s5b = 0, sSaldo = 0;
+    const btwRijen = kw.map((k) => {
+      const m = k.berekend;
+      sO += c(m.omzetNetto); s5a += c(m.btwOmzet); s5b += c(m.voorbelasting); sSaldo += c(m.btwOmzet) - c(m.voorbelasting);
+      const status = deel ? "—" : { open: "Open", ingediend: "Ingediend", voldaan: "Voldaan" }[k.status];
+      const saldo = Math.round(c(m.btwOmzet) - c(m.voorbelasting)) / 100;
+      return `<tr><td>Q${k.kwartaal}</td><td class="r">${euro(m.omzetNetto)}</td><td class="r">${euro(m.btwOmzet)}</td><td class="r">${euro(m.voorbelasting)}</td>` +
+        `<td class="r">${euro(m.verlegd.btw)}</td><td class="r">${euro(saldo)}</td><td>${status}</td></tr>`;
+    }).join("");
+    const nO = omzet.reduce((s, r) => s + c(r.netto), 0), nOb = omzet.reduce((s, r) => s + c(T.omzetBtw(r)), 0);
+    const nK = kosten.reduce((s, r) => s + c(r.netto), 0), nKb = kosten.reduce((s, r) => s + c(r.btw), 0);
+    const oRijen = omzet.map((r) => `<tr><td>${dmj(r.datum)}</td><td>${esc(r.omschrijving)}${r.klant ? ` · ${esc(r.klant)}` : ""}${deel ? "" : ` <span class="p-bedrijf">${esc(B.bedrijfVan(r))}</span>`}</td>` +
+      `<td>Q${r.kwartaal}</td><td class="r">${euro(r.netto)}</td><td class="r">${r.tarief}%</td><td class="r">${euro(T.omzetBtw(r))}</td></tr>`).join("");
+    const kRijen = kosten.map((r) => {
+      const regio = B.verlegdRegio(r);
+      const merk = [regio === "non_eu" ? "verlegd 4a" : regio === "eu" ? "verlegd 4b" : "", r.voorStart ? "vóór start" : "", T.heeftBijlage("kosten", r) ? "" : "zonder bijlage"].filter(Boolean).join(", ");
+      return `<tr><td>${dmj(r.datum)}</td><td>${esc(r.omschrijving)}${deel ? "" : ` <span class="p-bedrijf">${esc(B.bedrijfVan(r))}</span>`}</td><td>Q${r.kwartaal}</td>` +
+        `<td class="r">${euro(r.netto)}</td><td class="r">${euro(r.btw)}</td><td>${esc(merk)}</td></tr>`;
+    }).join("");
+    const vandaag = dmj(vandaagIso());
+    return `<header class="p-kop"><h1>Boekhouding ${esc(wie)}</h1><p>${esc(periodeNaam(sel.kwartaal))} · gegenereerd op ${vandaag}</p></header>` +
+      (deel ? `<p class="p-noot">Deze export bevat alleen ${esc(state.bedrijf)}. De btw-aangifte loopt over beide bedrijven samen; de bedragen hieronder zijn een deelcijfer en geen aangifte.</p>` : "") +
+      `<h2>Btw-samenvatting</h2><table><thead><tr><th>Kwartaal</th><th class="r">Omzet excl. btw</th><th class="r">Verschuldigd (5a)</th><th class="r">Voorbelasting (5b)</th><th class="r">Waarvan verlegd</th><th class="r">Saldo</th><th>Status</th></tr></thead>` +
+      `<tbody>${btwRijen}</tbody><tfoot><tr><td>Totaal</td><td class="r">${euro(sO / 100)}</td><td class="r">${euro(s5a / 100)}</td><td class="r">${euro(s5b / 100)}</td><td></td><td class="r">${euro(sSaldo / 100)}</td><td></td></tr></tfoot></table>` +
+      `<p class="p-noot">Saldo = verschuldigde btw min voorbelasting, berekend uit de administratie. Positief = betalen, negatief = terugkrijgen.</p>` +
+      `<h2>Omzet</h2><table><thead><tr><th>Datum</th><th>Omschrijving</th><th>Kw.</th><th class="r">Excl. btw</th><th class="r">Tarief</th><th class="r">Btw</th></tr></thead><tbody>${oRijen || '<tr><td colspan="6">Geen omzet in deze periode.</td></tr>'}</tbody>` +
+      `<tfoot><tr><td colspan="3">Totaal</td><td class="r">${euro(nO / 100)}</td><td></td><td class="r">${euro(nOb / 100)}</td></tr></tfoot></table>` +
+      `<h2>Kosten</h2><table><thead><tr><th>Datum</th><th>Omschrijving</th><th>Kw.</th><th class="r">Excl. btw</th><th class="r">Voorbelasting</th><th>Opmerking</th></tr></thead><tbody>${kRijen || '<tr><td colspan="6">Geen kosten in deze periode.</td></tr>'}</tbody>` +
+      `<tfoot><tr><td colspan="3">Totaal</td><td class="r">${euro(nK / 100)}</td><td class="r">${euro(nKb / 100)}</td><td></td></tr></tfoot></table>`;
+  }
+
+  function printOverzicht() {
+    const sel = exportSel();
+    const oudeTitel = document.title;
+    $("print-root").innerHTML = bouwPrintHtml(sel);
+    document.body.classList.add("printen");
+    document.title = T.exportBestandsnaam(state.jaar, sel, "pdf").replace(/\.pdf$/, "");
+    const klaar = () => {
+      document.body.classList.remove("printen");
+      document.title = oudeTitel;
+      $("print-root").innerHTML = "";
+      window.removeEventListener("afterprint", klaar);
+    };
+    window.addEventListener("afterprint", klaar);
+    window.print();
+    markeerGeexporteerd(sel);
+  }
+
   // ---------- facturen importeren ----------
   function nettoVanDocument(doc) {
     const sub = (doc.regels || []).reduce((s, r) => s + (Number(r.aantal) || 0) * (Number(r.stukprijs) || 0), 0);
@@ -606,12 +867,41 @@
     if (el.dataset.tab) return kiesTab(el.dataset.tab);
     if (el.dataset.filter !== undefined && el.dataset.tabel) {
       state.filter[el.dataset.tabel] = Number(el.dataset.filter);
-      renderFilters(); renderOmzet(); renderKosten();
+      renderFilters(); renderLijsten();
       return;
     }
     if (el.dataset.sluit) { $(el.dataset.sluit).hidden = true; return; }
+    if (el.dataset.zb) {
+      const z = state.zoek[el.dataset.zb];
+      z.zonderBijlage = !z.zonderBijlage;
+      renderLijsten();
+      return;
+    }
+    if (el.dataset.reset) { resetZoek(el.dataset.reset); return; }
+    if (el.dataset.periode) {
+      state.periode = el.dataset.periode;
+      const kaartId = el.closest(".vergelijk").id;
+      renderLijsten();
+      const nieuw = document.querySelector(`#${kaartId} [data-periode="${el.dataset.periode}"]`);
+      if (nieuw) nieuw.focus();
+      return;
+    }
 
     switch (el.dataset.actie) {
+      case "export-csv": downloadCsv(); break;
+      case "export-pdf": printOverzicht(); break;
+      case "bijlage":
+        snel = { tabel: el.dataset.tabel, id: el.dataset.id };
+        $("snel-bon").click();
+        break;
+      case "toon-zonder-bijlage": {
+        state.zoek.kosten = { zoek: "", type: "", zonderBijlage: true };
+        state.filter.kosten = Number(el.dataset.kw);
+        $("zoek-kosten").value = ""; $("type-kosten").value = "";
+        kiesTab("kosten");
+        renderFilters(); renderLijsten();
+        break;
+      }
       case "aangifte": openAangifteForm(Number(el.dataset.kw)); break;
       case "bewerk-omzet": openOmzetForm(state.boek.omzet.find((r) => r.id === el.dataset.id)); break;
       case "bewerk-kosten": openKostenForm(state.boek.kosten.find((r) => r.id === el.dataset.id)); break;
@@ -624,8 +914,31 @@
     }
   });
 
+  document.addEventListener("input", (e) => {
+    const el = e.target;
+    if (el.dataset && el.dataset.zoek) {
+      state.zoek[el.dataset.zoek].zoek = el.value.slice(0, 80);
+      renderLijsten();
+    }
+  });
+
   document.addEventListener("change", (e) => {
     const cb = e.target;
+    if (cb.dataset && cb.dataset.type) {
+      state.zoek[cb.dataset.type].type = cb.value;
+      renderLijsten();
+      return;
+    }
+    if (cb.id === "export-periode") {
+      state.exportPeriode = Number(cb.value) || 0;
+      renderExport();
+      return;
+    }
+    if (cb.dataset && cb.dataset.check) {
+      const q = Number(cb.dataset.kw);
+      probeer(() => opslaan("checklist.zet", { kwartaal: q, sleutel: cb.dataset.check, waarde: cb.checked })).then((r) => { if (!r) render(); });
+      return;
+    }
     if (!cb.dataset || !cb.dataset.status) return;
     const q = Number(cb.dataset.kw);
     const kaart = cb.closest(".kw");
@@ -788,6 +1101,9 @@
     const opgeslagen = localStorage.getItem("boek-bedrijf");
     if (opgeslagen && B.BEDRIJVEN.includes(opgeslagen)) state.bedrijf = opgeslagen;
   } catch {}
+  for (const [tabel, types] of [["omzet", T.OMZET_TYPES], ["kosten", T.KOSTEN_TYPES]]) {
+    $("type-" + tabel).innerHTML = types.map((t) => `<option value="${t.sleutel}">${t.label}</option>`).join("");
+  }
   syncBedrijfKnoppen();
   laad();
 })();

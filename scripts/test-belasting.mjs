@@ -7,6 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const B = createRequire(import.meta.url)(path.join(ROOT, 'admin/js/belasting.js'));
 const V = await import(pathToFileURL(path.join(ROOT, 'functions/_lib/boekhouding.js')).href);
+const T = createRequire(import.meta.url)(path.join(ROOT, 'admin/js/boek-tools.js'));
 
 let fouten = 0;
 const is = (naam, ok, extra = '') => { if (!ok) { fouten++; console.log(`  ✗ ${naam} ${extra}`); } };
@@ -285,6 +286,139 @@ is('startdatum ongeldig', V.schoonInstellingen({ startdatum: 'morgen' }, 2026).o
   gelijk('MVDBmedia btw-saldo (ongefilterde aangifte telt niet mee)', mv.btwSaldo, 210 - 8.4);
   gelijk('Kampr btw-saldo', kp.btwSaldo, 105 - 21);
   gelijk('deelwinsten tellen op tot totaal (zonder aangifte)', B.berekenJaar(B.filterBoek({ ...d, aangiften: {} }, 'alles')).winst, mv.winst + kp.winst);
+}
+
+// ---- zoeken, bijlage en type-filters (boek-tools)
+const URLB = '/api/bon?id=0b6f1c2e-3a4d-4e5f-8a9b-0c1d2e3f4a5b';
+const tb = {
+  omzet: [
+    { id: 'o1', datum: '2026-07-04', omschrijving: 'Website Vellinga', klant: 'Vellinga BV', netto: 1250.5, tarief: 21, kwartaal: 3, bedrijf: 'MVDBmedia', bron: 'factuur:2026-001' },
+    { id: 'o2', datum: '2026-08-10', omschrijving: 'Drone-opnames', klant: 'Kampr', netto: 300, tarief: 0, kwartaal: 3, bedrijf: 'Kampr' },
+    { id: 'o3', datum: '2026-02-01', omschrijving: 'Factuur 7 (btw verlegd)', klant: 'DE GmbH', netto: 800, tarief: 0, kwartaal: 1, bedrijf: 'MVDBmedia', factuur_url: URLB, bron: 'factuur:2026-007' },
+  ],
+  kosten: [
+    { id: 'k1', datum: '2026-07-12', omschrijving: 'Adobe', netto: 50, btw: 0, verlegd: true, verlegdRegio: 'non_eu', kwartaal: 3, bedrijf: 'MVDBmedia' },
+    { id: 'k2', datum: '2026-07-20', omschrijving: 'Laptop', netto: 1000, btw: 210, kwartaal: 3, bedrijf: 'MVDBmedia', factuur_url: URLB },
+    { id: 'k3', datum: '2026-09-02', omschrijving: 'Verzekering', netto: 80, btw: 0, kwartaal: 3, bedrijf: 'Kampr' },
+    { id: 'k4', datum: '2026-04-02', omschrijving: '=SOM(A1)', netto: 10, btw: 2.1, kwartaal: 2, bedrijf: 'Kampr' },
+  ],
+  aangiften: {},
+};
+const ids = (tabel, f) => T.filterRijen(tabel, tb[tabel], f).map((r) => r.id).join(',');
+gelijk('zoek tekst (klant)', ids('omzet', { zoek: 'vellinga' }), 'o1');
+gelijk('zoek bedrag NL-notatie', ids('omzet', { zoek: '1.250,50' }), 'o1');
+gelijk('zoek bedrag met komma', ids('omzet', { zoek: '1250,5' }), 'o1');
+gelijk('zoek btw-bedrag omzet (262,61)', ids('omzet', { zoek: '262,61' }), 'o1');
+gelijk('zoek datum dd-mm-jjjj', ids('omzet', { zoek: '10-08-2026' }), 'o2');
+gelijk('zoek maandnaam', ids('omzet', { zoek: 'augustus' }), 'o2');
+gelijk('zoek meerdere termen (EN)', ids('kosten', { zoek: 'laptop 210' }), 'k2');
+gelijk('zoek zonder treffers', ids('kosten', { zoek: 'bestaatniet' }), '');
+gelijk('kosten: type btw', ids('kosten', { type: 'btw' }), 'k2,k4');
+gelijk('kosten: type verlegd', ids('kosten', { type: 'verlegd' }), 'k1');
+gelijk('kosten: type 0%', ids('kosten', { type: 'nul' }), 'k3');
+gelijk('kosten: type bon', ids('kosten', { type: 'bon' }), 'k2');
+gelijk('omzet: type btw', ids('omzet', { type: 'btw' }), 'o1');
+gelijk('omzet: type 0%', ids('omzet', { type: 'nul' }), 'o2,o3');
+gelijk('omzet: type verlegd', ids('omzet', { type: 'verlegd' }), 'o3');
+gelijk('omzet: type factuur', ids('omzet', { type: 'factuur' }), 'o1,o3');
+gelijk('omzet: type handmatig', ids('omzet', { type: 'handmatig' }), 'o2');
+gelijk('omzet zonder bijlage (factuurbron telt als bijlage)', ids('omzet', { zonderBijlage: true }), 'o2');
+gelijk('kosten zonder bijlage', ids('kosten', { zonderBijlage: true }), 'k1,k3,k4');
+gelijk('filter combi: bedrijf + kwartaal + zonder bijlage', ids('kosten', { bedrijf: 'Kampr', kwartaal: 3, zonderBijlage: true }), 'k3');
+gelijk('filter combi: bedrijf + type + zoek', ids('kosten', { bedrijf: 'MVDBmedia', type: 'btw', zoek: 'lap' }), 'k2');
+
+// ---- btw-reservering
+{
+  const reservering = (boek, bedrijf = 'alles') => T.btwReservering(B.berekenJaar(B.filterBoek(boek, bedrijf)), boek.aangiften, 2026);
+  let r = reservering(tb);
+  const q3 = B.berekenKwartaal(tb, 3).saldo;
+  gelijk('reservering Q3 saldo', r.kwartalen[2].saldo, q3);
+  is('Q4 zonder cijfers is niet openstaand', r.kwartalen[3].heeftData === false && r.kwartalen[3].openstaand === false);
+  gelijk('te betalen = som positieve open saldi', r.teBetalen, r.kwartalen.filter((k) => k.openstaand && k.saldo > 0).reduce((s, k) => s + k.saldo, 0));
+  gelijk('volgende deadline = eerste openstaande te betalen kwartaal', r.volgendeDeadline, r.kwartalen.find((k) => k.openstaand && k.saldo > 0)?.deadline ?? null);
+  const betaald = { ...tb, aangiften: { 1: { ingediend: true, voldaan: true }, 2: { ingediend: true, voldaan: true }, 3: { ingediend: true, voldaan: true } } };
+  r = reservering(betaald);
+  gelijk('alles voldaan: niets te reserveren', r.netto, 0);
+  gelijk('voldaan kwartaal status', r.kwartalen[2].status, 'voldaan');
+  const rk = reservering(tb, 'Kampr');
+  gelijk('deelfilter Kampr: Q3 saldo alleen Kampr (btw 0 − 0)', rk.kwartalen[2].saldo, B.berekenKwartaal(B.filterBoek(tb, 'Kampr'), 3).saldo);
+  const gedeeld = { ...tb, aangiften: { 3: { ingediend: true, voldaan: true } } };
+  gelijk('deelfilter gebruikt aangiftestatus van beide samen', reservering(gedeeld, 'Kampr').kwartalen[2].openstaand, false);
+}
+
+// ---- kwartaal- en maandvergelijking
+{
+  const vk = T.periodeVergelijking(tb, 2026, 'kwartaal', 0);
+  gelijk('kwartaalvergelijking: 4 rijen', vk.rijen.length, 4);
+  gelijk('kwartaal Q3 omzet', vk.rijen[2].omzet, 1550.5);
+  gelijk('kwartaal Q3 kosten', vk.rijen[2].kosten, 1130);
+  gelijk('kwartaal totaal omzet', vk.totaal.omzet, 2350.5);
+  gelijk('kwartaal totaal verschil', vk.totaal.verschil, 2350.5 - 1140);
+  gelijk('marge Q3', Math.round(vk.rijen[2].marge * 1000) / 1000, Math.round(((1550.5 - 1130) / 1550.5) * 1000) / 1000);
+  is('marge zonder omzet is null', vk.rijen[3].marge === null);
+  const vm = T.periodeVergelijking(tb, 2026, 'maand', 0);
+  gelijk('maandvergelijking: 12 rijen', vm.rijen.length, 12);
+  gelijk('juli omzet', vm.rijen[6].omzet, 1250.5);
+  gelijk('juli kosten', vm.rijen[6].kosten, 1050);
+  gelijk('som maanden = totaal', vm.totaal.omzet, vk.totaal.omzet);
+  gelijk('maandfilter Q3: 3 rijen', T.periodeVergelijking(tb, 2026, 'maand', 3).rijen.length, 3);
+  gelijk('kwartaalfilter markeert actieve rij', T.periodeVergelijking(tb, 2026, 'kwartaal', 2).rijen.find((r) => r.actief)?.label, 'Q2');
+  const vKampr = T.periodeVergelijking(B.filterBoek(tb, 'Kampr'), 2026, 'kwartaal', 0);
+  gelijk('vergelijking deelfilter Kampr omzet', vKampr.totaal.omzet, 300);
+  const voorStart = { omzet: [], kosten: [{ datum: '2026-05-20', netto: 100, btw: 21, voorStart: true, kwartaal: 2 }, { datum: '2025-12-01', netto: 50, btw: 10.5, voorStart: true, kwartaal: 2 }], aangiften: {} };
+  gelijk('voorstart-kosten landen in eerste maand van hun kwartaal', T.periodeVergelijking(voorStart, 2026, 'maand', 0).rijen[3].kosten, 150);
+}
+
+// ---- export: CSV
+{
+  const csv = T.bouwCsv(tb, { bedrijf: 'alles', kwartaal: 0 });
+  const regels = csv.split('\r\n');
+  gelijk('csv: kop + 3 omzet + 4 kosten + afsluitende regeleinde', regels.length, 1 + 3 + 4 + 1);
+  is('csv: puntkomma als scheidingsteken', regels[0].startsWith('Soort;Datum;Kwartaal;Bedrijf;Omschrijving'));
+  is('csv: Nederlandse decimale komma', csv.includes(';1250,50;21%;262,61;'), csv);
+  is('csv: datum dd-mm-jjjj', csv.includes('04-07-2026'));
+  is('csv: verlegd buiten EU met verlegde btw', csv.includes('Ja, buiten EU (4a);10,50;'));
+  is('csv: formule-injectie geneutraliseerd', csv.includes(";'=SOM(A1);") && !csv.includes(';=SOM(A1);'));
+  const q2 = T.bouwCsv(tb, { bedrijf: 'alles', kwartaal: 2 });
+  gelijk('csv per kwartaal', q2.split('\r\n').length, 1 + 1 + 1);
+  const kampr = T.bouwCsv(tb, { bedrijf: 'Kampr', kwartaal: 3 });
+  is('csv met bedrijfsfilter bevat geen MVDBmedia-regels', !kampr.includes('MVDBmedia') && kampr.includes('Kampr'));
+  gelijk('csvCel quote bij puntkomma', T.csvCel('a;b'), '"a;b"');
+  gelijk('csvCel quote bij aanhalingsteken', T.csvCel('een "test"'), '"een ""test"""');
+  gelijk('csvTekst negatief getal als tekst wordt geneutraliseerd', T.csvTekst('-1+1'), "'-1+1");
+  gelijk('bestandsnaam kwartaal + bedrijf', T.exportBestandsnaam(2026, { bedrijf: 'Kampr', kwartaal: 3 }, 'csv'), 'boekhouding-2026-Q3-Kampr.csv');
+  gelijk('bestandsnaam heel jaar', T.exportBestandsnaam(2026, { bedrijf: 'alles', kwartaal: 0 }, 'csv'), 'boekhouding-2026-jaar-alles.csv');
+}
+
+// ---- omzet-bijlage (factuur_url) en checklist (server)
+{
+  const o = { datum: '2026-07-01', omschrijving: 'a', netto: 100, tarief: 21 };
+  gelijk('omzet met bijlage bewaard', V.schoonOmzet({ ...o, factuur_url: URLB }, 2026).item?.factuur_url, URLB);
+  is('omzet met externe bijlage geweigerd', V.schoonOmzet({ ...o, factuur_url: 'https://evil.example/x.pdf' }, 2026).ok === false);
+  is('omzet zonder bijlage heeft geen veld', !('factuur_url' in V.schoonOmzet(o, 2026).item));
+  const boek = V.leegBoek(2026);
+  let res = V.pasToe(boek, 'omzet.opslaan', { item: { ...o, factuur_url: URLB } });
+  const oid = res.boek.omzet[0].id;
+  res = V.pasToe(boek, 'omzet.opslaan', { item: { id: oid, ...o, omschrijving: 'b' } });
+  gelijk('omzet bewerken zonder factuur_url behoudt bijlage', res.boek.omzet[0].factuur_url, URLB);
+  res = V.pasToe(boek, 'omzet.opslaan', { item: { id: oid, ...o, factuur_url: '' } });
+  is('omzet factuur_url "" verwijdert bijlage', res.ok && !('factuur_url' in res.boek.omzet[0]));
+
+  const c = V.leegBoek(2026);
+  gelijk('leeg boek heeft lege checklist', JSON.stringify(c.checklist), '{}');
+  res = V.pasToe(c, 'checklist.zet', { kwartaal: 2, sleutel: 'bonnen', waarde: true });
+  gelijk('checklist zetten', res.boek.checklist[2].bonnen, true);
+  res = V.pasToe(c, 'checklist.zet', { kwartaal: 2, sleutel: 'geexporteerd', waarde: true });
+  gelijk('checklist meerdere punten per kwartaal', Object.keys(res.boek.checklist[2]).join(','), 'bonnen,geexporteerd');
+  res = V.pasToe(c, 'checklist.zet', { kwartaal: 2, sleutel: 'bonnen', waarde: false });
+  gelijk('checklist uitvinken laat rest staan', Object.keys(res.boek.checklist[2]).join(','), 'geexporteerd');
+  res = V.pasToe(c, 'checklist.zet', { kwartaal: 2, sleutel: 'geexporteerd', waarde: false });
+  gelijk('lege kwartaalrij wordt opgeruimd', JSON.stringify(res.boek.checklist), '{}');
+  is('checklist: ongeldig kwartaal', V.pasToe(c, 'checklist.zet', { kwartaal: 5, sleutel: 'bonnen', waarde: true }).ok === false);
+  is('checklist: onbekende sleutel', V.pasToe(c, 'checklist.zet', { kwartaal: 1, sleutel: '__proto__', waarde: true }).ok === false);
+  is('checklist: waarde moet boolean zijn', V.pasToe(c, 'checklist.zet', { kwartaal: 1, sleutel: 'bonnen', waarde: 'true' }).ok === false);
+  gelijk('normaliseerChecklist negeert rommel', JSON.stringify(V.normaliseerChecklist({ 1: { bonnen: true, x: true, bijlagen: 'ja' }, 9: { bonnen: true }, 2: 'x' })), '{"1":{"bonnen":true}}');
+  gelijk('normaliseerChecklist op niet-object', JSON.stringify(V.normaliseerChecklist('x')), '{}');
 }
 
 console.log(fouten ? `\n${fouten} test(s) mislukt` : '✓ belasting- en validatietests: geen fouten');

@@ -9,6 +9,7 @@
   "scripts": {
     "check": "node scripts/check.mjs && node scripts/test-belasting.mjs",
     "check:browser": "node scripts/csp-smoke.mjs",
+    "check:boekhouding-ui": "node scripts/ui-boekhouding.mjs",
     "check:live": "node scripts/check-live.mjs",
     "build:sitemap": "node scripts/build-sitemap.mjs",
     "build:kennisbank": "node scripts/build-kennisbank.mjs",

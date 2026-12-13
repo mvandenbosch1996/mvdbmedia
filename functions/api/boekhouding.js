@@ -6,7 +6,7 @@
 
 import { parseCookie, verifySession } from "../_lib/auth.js";
 import { isCrossSite } from "../_lib/abuse.js";
-import { bonIdUitUrl, geldigJaar, leegBoek, normaliseerBedrijven, pasToe } from "../_lib/boekhouding.js";
+import { bonIdUitUrl, geldigJaar, leegBoek, normaliseerBedrijven, normaliseerChecklist, pasToe } from "../_lib/boekhouding.js";
 
 const KEY = (jaar) => `boek-${jaar}`;
 const MAX_BODY_BYTES = 400_000;
@@ -33,6 +33,7 @@ async function laadBoek(env, jaar) {
       omzet: normaliseerBedrijven(b.omzet),
       kosten: normaliseerBedrijven(b.kosten),
       aangiften: b.aangiften && typeof b.aangiften === "object" ? b.aangiften : {},
+      checklist: normaliseerChecklist(b.checklist),
       instellingen: { ...leeg.instellingen, ...(b.instellingen || {}) },
     };
   } catch {
@@ -77,7 +78,7 @@ export async function onRequestPost(context) {
   const boek = await laadBoek(env, jaar);
   if (!boek) return json({ error: "Boekhouding beschadigd." }, 500);
 
-  const bonIds = (b) => new Set(b.kosten.map((k) => bonIdUitUrl(k.factuur_url)).filter(Boolean));
+  const bonIds = (b) => new Set([...b.kosten, ...b.omzet].map((r) => bonIdUitUrl(r.factuur_url)).filter(Boolean));
   const voor = bonIds(boek);
 
   const res = pasToe(boek, String(body.actie || ""), body);

@@ -1,0 +1,232 @@
+// Browser-test van /admin/boekhouding/ zonder login: pagina's, scripts en CSP komen van schijf,
+// /api/boekhouding wordt door de echte validatie (functions/_lib/boekhouding.js) in het geheugen beantwoord.
+//   node scripts/ui-boekhouding.mjs [screenshotmap]
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import puppeteer from 'puppeteer';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const V = await import(pathToFileURL(path.join(ROOT, 'functions/_lib/boekhouding.js')).href);
+const SHOTS = process.argv[2] ? path.resolve(process.argv[2]) : null;
+if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
+const JAAR = Math.max(2026, new Date().getFullYear());
+const CSP = fs.readFileSync(path.join(ROOT, '_headers'), 'utf8').split(/\r?\n/).find((l) => /^\s*Content-Security-Policy:/.test(l)).replace(/^\s*Content-Security-Policy:\s*/, '').replace(/;?\s*upgrade-insecure-requests/, '');
+
+const BON = '/api/bon?id=0b6f1c2e-3a4d-4e5f-8a9b-0c1d2e3f4a5b';
+const boek = V.leegBoek(JAAR);
+const d = (m, dag) => `${JAAR}-${String(m).padStart(2, '0')}-${String(dag).padStart(2, '0')}`;
+const seed = (actie, item) => V.pasToe(boek, actie, { item });
+seed('omzet.opslaan', { datum: d(2, 3), omschrijving: 'Website Vellinga', klant: 'Vellinga BV', netto: 1250.5, tarief: 21, bedrijf: 'MVDBmedia' });
+seed('omzet.opslaan', { datum: d(7, 10), omschrijving: 'Drone-opnames', klant: 'Kampr klant', netto: 300, tarief: 0, bedrijf: 'Kampr' });
+seed('omzet.opslaan', { datum: d(8, 1), omschrijving: 'Factuur 7 (btw verlegd)', klant: 'DE GmbH', netto: 800, tarief: 0, bedrijf: 'MVDBmedia', factuur_url: BON });
+seed('kosten.opslaan', { datum: d(7, 12), omschrijving: 'Adobe', netto: 50, btw: 0, verlegd: true, verlegdRegio: 'non_eu', bedrijf: 'MVDBmedia' });
+seed('kosten.opslaan', { datum: d(7, 20), omschrijving: 'Laptop', netto: 1000, btw: 210, bedrijf: 'MVDBmedia', factuur_url: BON });
+seed('kosten.opslaan', { datum: d(9, 2), omschrijving: 'Verzekering', netto: 80, btw: 0, bedrijf: 'Kampr' });
+seed('kosten.opslaan', { datum: d(4, 2), omschrijving: '=SOM(A1)', netto: 10, btw: 2.1, bedrijf: 'Kampr' });
+boek.aangiften[1] = { ingediend: true, voldaan: true, datum: d(4, 20), omzetNetto: 1250.5, btwOmzet: 262.61, voorbelasting: 0, kostenNetto: 0, notitie: '' };
+
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
+const failures = [];
+const is = (naam, ok, extra = '') => { if (!ok) { failures.push(naam); console.log(`  ✗ ${naam} ${extra}`); } };
+const gelijk = (naam, a, b) => is(naam, a === b, `(was ${JSON.stringify(a)}, verwacht ${JSON.stringify(b)})`);
+
+const browser = await puppeteer.launch({ headless: true, args: ['--no-sandbox'] });
+async function nieuwePagina(breedte) {
+  const page = await browser.newPage();
+  await page.setViewport({ width: breedte, height: 1000 });
+  const problemen = [];
+  await page.evaluateOnNewDocument(() => {
+    window.__csp = [];
+    document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(`${e.violatedDirective} ${e.blockedURI}`));
+  });
+  page.on('pageerror', (e) => problemen.push('pageerror: ' + e.message));
+  page.on('console', (m) => { if (m.type() === 'error') problemen.push('console: ' + m.text().slice(0, 200)); });
+  await page.setRequestInterception(true);
+  page.on('request', async (req) => {
+    const u = new URL(req.url());
+    const respond = (status, body, type = 'application/json') => req.respond({ status, contentType: type, body, headers: { 'Content-Security-Policy': CSP } });
+    if (u.pathname === '/api/boekhouding') {
+      if (req.method() === 'GET') return respond(200, JSON.stringify({ boek }));
+      const body = JSON.parse(req.postData() || '{}');
+      const res = V.pasToe(boek, String(body.actie || ''), body);
+      return res.ok ? respond(200, JSON.stringify({ boek: res.boek, info: res.info })) : respond(res.status || 400, JSON.stringify({ error: res.error }));
+    }
+    if (u.pathname === '/api/bon' && req.method() === 'POST') return respond(200, JSON.stringify({ url: BON }));
+    if (u.pathname.startsWith('/api/')) return respond(404, '{}');
+    let p = u.pathname.endsWith('/') ? u.pathname + 'index.html' : u.pathname;
+    const file = path.join(ROOT, p);
+    if (!file.startsWith(ROOT) || !fs.existsSync(file)) return respond(404, 'nee', 'text/plain');
+    req.respond({ status: 200, contentType: MIME[path.extname(file)] || 'application/octet-stream', body: fs.readFileSync(file), headers: { 'Content-Security-Policy': CSP } });
+  });
+  await page.goto('http://test.local/admin/boekhouding/', { waitUntil: 'networkidle0' });
+  try { await page.waitForSelector('#kwartalen .kw', { timeout: 6000 }); } catch (e) { console.log('RENDER FOUT', problemen, await page.evaluate(() => window.__csp)); throw e; }
+  return { page, problemen };
+}
+const tekst = (page, sel) => page.$eval(sel, (e) => e.textContent.replace(/\s+/g, ' ').trim());
+const aantalRijen = (page, id) => page.$$eval(`#${id} tr`, (r) => r.length);
+const kies = async (page, bedrijf) => { await page.click(`#bedrijf-filter [data-bedrijf="${bedrijf}"]`); };
+const shot = async (page, naam) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, naam + '.png'), fullPage: true }); };
+
+// ===== desktop =====
+{
+  const { page, problemen } = await nieuwePagina(1440);
+  await shot(page, 'dashboard-1440');
+
+  // 2. btw-reservering
+  const res = await tekst(page, '#reservering');
+  is('reservering zichtbaar met titel', res.includes(`BTW-reservering ${JAAR}`), res);
+  is('reservering: Q1 voldaan', /Q1\s*Voldaan/.test(res), res);
+  is('reservering: Q4 geen cijfers', /Q4\s*Geen cijfers/.test(res), res);
+  await kies(page, 'Kampr');
+  is('reservering deelfilter: indicatie + beide bedrijven samen', /Indicatie/.test(await tekst(page, '#reservering')) && /beide bedrijven samen/.test(await tekst(page, '#reservering')));
+  await kies(page, 'alles');
+
+  // 1. zoeken & filteren (kosten)
+  await page.click('#tab-kosten');
+  gelijk('kosten: alle regels', await aantalRijen(page, 'tbody-kosten'), 4);
+  gelijk('kosten: teller zonder filter', await tekst(page, '#teller-kosten'), '4 regels');
+  await page.type('#zoek-kosten', 'lap');
+  gelijk('kosten: zoek "lap"', await aantalRijen(page, 'tbody-kosten'), 1);
+  gelijk('kosten: teller met filter', await tekst(page, '#teller-kosten'), '1 van 4 regels');
+  is('kosten: focus blijft in zoekveld', await page.evaluate(() => document.activeElement.id) === 'zoek-kosten');
+  is('kosten: totaalregel gefilterd', (await tekst(page, '#tfoot-kosten')).includes('(gefilterd)'));
+  await page.click('#reset-kosten');
+  gelijk('kosten: reset', await aantalRijen(page, 'tbody-kosten'), 4);
+  await page.type('#zoek-kosten', '210,00');
+  gelijk('kosten: zoek bedrag', await aantalRijen(page, 'tbody-kosten'), 1);
+  await page.click('#reset-kosten');
+  await page.select('#type-kosten', 'verlegd');
+  gelijk('kosten: type verlegd', await aantalRijen(page, 'tbody-kosten'), 1);
+  await page.select('#type-kosten', 'nul');
+  gelijk('kosten: type 0%', await aantalRijen(page, 'tbody-kosten'), 1);
+  await page.click('#reset-kosten');
+  gelijk('kosten: zonder-bijlage teller', await tekst(page, '#zbn-kosten'), '3');
+  await page.click('#zb-kosten');
+  gelijk('kosten: zonder bijlage', await aantalRijen(page, 'tbody-kosten'), 3);
+  await kies(page, 'Kampr');
+  gelijk('kosten: zonder bijlage + Kampr', await aantalRijen(page, 'tbody-kosten'), 2);
+  gelijk('kosten: teller volgt bedrijfsfilter', await tekst(page, '#zbn-kosten'), '2');
+  await kies(page, 'alles');
+  await shot(page, 'kosten-zonder-bijlage-1440');
+
+  // 4. snelle bijlage
+  const [fc] = await Promise.all([page.waitForFileChooser(), page.click('#tbody-kosten [data-actie="bijlage"]')]);
+  const pdf = path.join(process.env.TEMP || '.', 'ui-test-bon.pdf');
+  fs.writeFileSync(pdf, '%PDF-1.4\n%test\n');
+  await fc.accept([pdf]);
+  await page.waitForFunction(() => document.querySelector('#teller-kosten').textContent.startsWith('2 van'), { timeout: 5000 });
+  gelijk('na upload één regel minder zonder bijlage', await tekst(page, '#zbn-kosten'), '2');
+  is('bijlage opgeslagen in boek', boek.kosten.filter((k) => k.factuur_url).length === 2);
+  await page.click('#reset-kosten');
+
+  // 3. vergelijking
+  const kop = await tekst(page, '#vergelijk-kosten h3');
+  is('vergelijking standaard kwartaal', kop.startsWith('Kwartaalvergelijking'), kop);
+  gelijk('vergelijking kwartaal: 4 rijen', await page.$$eval('#vergelijk-kosten tbody tr', (r) => r.length), 4);
+  await page.click('#vergelijk-kosten [data-periode="maand"]');
+  gelijk('vergelijking maand: 12 rijen', await page.$$eval('#vergelijk-kosten tbody tr', (r) => r.length), 12);
+  is('toggle behoudt focus', await page.evaluate(() => document.activeElement.dataset.periode) === 'maand' && await page.evaluate(() => document.activeElement.closest('.vergelijk').id) === 'vergelijk-kosten');
+  await page.click('#paneel-kosten [data-filter="3"]');
+  gelijk('vergelijking maand + Q3-filter: 3 rijen', await page.$$eval('#vergelijk-kosten tbody tr', (r) => r.length), 3);
+  await page.click('#tab-omzet');
+  gelijk('omzettab deelt de periode-keuze', await page.$$eval('#vergelijk-omzet tbody tr', (r) => r.length), 12);
+  await page.click('#paneel-omzet [data-filter="0"]');
+  await page.click('#vergelijk-omzet [data-periode="kwartaal"]');
+  await kies(page, 'Kampr');
+  is('vergelijking deelfilter: omzet = 300', (await tekst(page, '#vergelijk-omzet tfoot')).includes('300,00'), await tekst(page, '#vergelijk-omzet tfoot'));
+  is('vergelijking deelfilter: noot over aangifte', (await tekst(page, '#vergelijk-omzet')).includes('beide bedrijven samen'));
+  await kies(page, 'alles');
+  await shot(page, 'omzet-vergelijking-1440');
+
+  // omzet zoeken + zonder bijlage
+  await page.type('#zoek-omzet', '1.250,50');
+  gelijk('omzet: zoek bedrag NL', await aantalRijen(page, 'tbody-omzet'), 1);
+  await page.click('#reset-omzet');
+  gelijk('omzet: zonder-bijlage teller (2 handmatig)', await tekst(page, '#zbn-omzet'), '2');
+  await page.select('#type-omzet', 'verlegd');
+  gelijk('omzet: type verlegd', await aantalRijen(page, 'tbody-omzet'), 1);
+  await page.click('#reset-omzet');
+
+  // 6. checklist
+  await page.click('#tab-btw');
+  is('checklist aanwezig in Q2-kaart', await page.$('.kw [data-check="bonnen"][data-kw="2"]') !== null);
+  await page.click('.kw [data-check="bonnen"][data-kw="2"]');
+  await page.waitForFunction(() => document.querySelector('.kw[aria-label="Kwartaal 2"] .check-kop').textContent.includes('1/4'));
+  gelijk('checklist opgeslagen per jaar/kwartaal', boek.checklist[2]?.bonnen, true);
+  is('checklist-voortgang 1/4', (await tekst(page, '.kw[aria-label="Kwartaal 2"] .check-kop')).includes('1/4'), await tekst(page, '.kw[aria-label="Kwartaal 2"] .check-kop'));
+  await page.click('.kw [data-check="bonnen"][data-kw="2"]');
+  await page.waitForFunction(() => document.querySelector('.kw[aria-label="Kwartaal 2"] .check-kop').textContent.includes('0/4'));
+  is('checklist uitvinken verwijdert kwartaal', !boek.checklist[2]);
+  await kies(page, 'Kampr');
+  is('checklist deelfilter: geen vinkjes + uitleg', (await page.$('.kw [data-check]')) === null && (await tekst(page, '.kw .checklist')).includes('beide handelsnamen'));
+  await kies(page, 'alles');
+
+  // 5. export
+  await page.evaluate(() => {
+    window.__blobs = [];
+    const orig = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = (b) => { window.__blobs.push(b); return orig(b); };
+    HTMLAnchorElement.prototype.click = function () { window.__download = this.download; };
+    window.print = () => { window.__print = document.getElementById('print-root').innerHTML; window.__printTitle = document.title; window.__printClass = document.body.className; };
+  });
+  await page.select('#export-periode', '3');
+  is('export-scope toont periode', (await tekst(page, '#export-scope')).includes('Q3'), await tekst(page, '#export-scope'));
+  await page.click('[data-actie="export-csv"]');
+  const csv = await page.evaluate(async () => await window.__blobs[0].text());
+  const bom = await page.evaluate(async () => Array.from(new Uint8Array(await window.__blobs[0].slice(0, 3).arrayBuffer())));
+  is('csv UTF-8 BOM voor Excel', bom.join(',') === '239,187,191', bom.join(','));
+  is('csv bevat Q3-omzet met NL-komma', csv.includes('800,00') && csv.includes('300,00'));
+  is('csv bevat geen Q1-omzet', !csv.includes('1250,50'));
+  gelijk('csv bestandsnaam', await page.evaluate(() => window.__download), `boekhouding-${JAAR}-Q3-alles.csv`);
+  await page.waitForFunction(() => document.querySelector('[data-check="geexporteerd"][data-kw="3"]')?.checked, { timeout: 5000 });
+  gelijk('export van kwartaal vinkt checklist af', boek.checklist[3]?.geexporteerd, true);
+  await page.click('[data-actie="export-pdf"]');
+  const prn = await page.evaluate(() => window.__print);
+  is('print-overzicht bevat btw-samenvatting en tabellen', /Btw-samenvatting/.test(prn) && /<h2>Omzet<\/h2>/.test(prn) && /<h2>Kosten<\/h2>/.test(prn));
+  is('print-overzicht Q3 bevat geen Q2-regels', !prn.includes('=SOM(A1)') && prn.includes('Verzekering'));
+  is('print-modus actief tijdens afdrukken', (await page.evaluate(() => window.__printClass)).includes('printen'));
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+  gelijk('print-root opgeruimd na afdrukken', await page.$eval('#print-root', (e) => e.innerHTML), '');
+  await kies(page, 'Kampr');
+  await page.select('#export-periode', '0');
+  await page.click('[data-actie="export-pdf"]');
+  const prnK = await page.evaluate(() => window.__print);
+  is('print deelfilter: noot en alleen Kampr', prnK.includes('beide bedrijven samen') && prnK.includes('Verzekering') && !prnK.includes('Laptop'));
+  is('print: tekst geëscaped, geen markup-injectie', prnK.includes('=SOM(A1)') && !/<script/i.test(prnK));
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+  await kies(page, 'alles');
+
+  const csp = await page.evaluate(() => window.__csp);
+  is('geen CSP-violations (desktop)', csp.length === 0, JSON.stringify(csp));
+  is('geen JS/console-fouten (desktop)', problemen.length === 0, problemen.join(' | '));
+  await page.close();
+}
+
+// ===== mobiel =====
+{
+  const { page, problemen } = await nieuwePagina(390);
+  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  gelijk('mobiel dashboard: geen horizontale overflow', await overflow(), 0);
+  await shot(page, 'dashboard-390');
+  await page.click('#tab-kosten');
+  gelijk('mobiel kosten: geen horizontale overflow', await overflow(), 0);
+  await shot(page, 'kosten-390');
+  await page.click('#vergelijk-kosten [data-periode="maand"]');
+  gelijk('mobiel vergelijking maand: geen overflow', await overflow(), 0);
+  const afgekapt = await page.$eval('#vergelijk-kosten .scroll', (e) => e.scrollWidth - e.clientWidth);
+  is('mobiel vergelijking: alle kolommen zichtbaar', afgekapt <= 0, `(${afgekapt}px afgekapt)`);
+  await page.click('#tab-omzet');
+  gelijk('mobiel omzet: geen horizontale overflow', await overflow(), 0);
+  await shot(page, 'omzet-390');
+  await page.click('#tab-btw');
+  gelijk('mobiel btw+export+checklist: geen overflow', await overflow(), 0);
+  await shot(page, 'btw-390');
+  is('geen CSP-violations (mobiel)', (await page.evaluate(() => window.__csp)).length === 0);
+  is('geen JS/console-fouten (mobiel)', problemen.length === 0, problemen.join(' | '));
+  await page.close();
+}
+
+await browser.close();
+console.log(failures.length ? `\n${failures.length} UI-test(s) mislukt` : '✓ boekhouding UI-tests: geen fouten');
+process.exit(failures.length ? 1 : 0);

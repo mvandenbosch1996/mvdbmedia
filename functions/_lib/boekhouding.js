@@ -8,6 +8,9 @@ export const MAX_REGELS = 2000;
 export const MAX_IMPORT = 500;
 
 // Handelsnamen onder dezelfde eenmanszaak. Ontbrekend op een record (oudere data/client) = standaard.
+// Checklist per kwartaal (voorbelasting & aangifte); sleutels staan vast, waarden zijn booleans.
+export const CHECKLIST_ITEMS = ["bonnen", "bijlagen", "verlegging", "geexporteerd"];
+
 export const BEDRIJVEN = ["MVDBmedia", "Kampr"];
 export const STANDAARD_BEDRIJF = "MVDBmedia";
 
@@ -84,6 +87,12 @@ export function schoonOmzet(input, jaar) {
   if (bron && !/^factuur:[A-Za-z0-9-]{1,40}$/.test(bron)) return fout("Ongeldige bron.");
   const bd = schoonBedrijf(input.bedrijf);
   if (!bd.ok) return bd;
+  // Optioneel, zoals bij kosten: ontbreekt = bestaande bijlage behouden, "" = verwijderen, anders een geldige /api/bon-url.
+  let factuurUrl;
+  if (input.factuur_url !== undefined && input.factuur_url !== null) {
+    if (input.factuur_url !== "" && !bonIdUitUrl(input.factuur_url)) return fout("Ongeldige bijlage.");
+    factuurUrl = input.factuur_url;
+  }
   return {
     ok: true,
     item: {
@@ -91,6 +100,7 @@ export function schoonOmzet(input, jaar) {
       bedrijf: bd.bedrijf,
       datum: b.datum, omschrijving: b.omschrijving, klant: tekst(input.klant, 120),
       netto: b.netto, tarief, kwartaal: kwartaalVan(b.datum), ...(bron ? { bron } : {}),
+      ...(factuurUrl !== undefined ? { factuur_url: factuurUrl } : {}),
     },
   };
 }
@@ -177,6 +187,7 @@ export function leegBoek(jaar) {
     omzet: [],
     kosten: [],
     aangiften: {},
+    checklist: {},
     instellingen: { startdatum: jaar === 2026 ? "2026-06-15" : `${jaar}-01-01`, urencriterium: true, starter: true, extraWinst: 0 },
     bijgewerkt: null,
   };
@@ -186,6 +197,20 @@ export function leegBoek(jaar) {
 export function normaliseerBedrijven(lijst) {
   return (Array.isArray(lijst) ? lijst : []).map((r) =>
     r && BEDRIJVEN.includes(r.bedrijf) ? r : { ...r, bedrijf: STANDAARD_BEDRIJF });
+}
+
+// Houdt alleen bekende kwartalen en sleutels over, met strikte booleans. Beschadigde data wordt leeg.
+export function normaliseerChecklist(c) {
+  const uit = {};
+  if (!c || typeof c !== "object") return uit;
+  for (const q of [1, 2, 3, 4]) {
+    const rij = c[q];
+    if (!rij || typeof rij !== "object") continue;
+    const schoon = {};
+    for (const sleutel of CHECKLIST_ITEMS) if (rij[sleutel] === true) schoon[sleutel] = true;
+    if (Object.keys(schoon).length) uit[q] = schoon;
+  }
+  return uit;
 }
 
 export function geldigJaar(j) {
@@ -277,6 +302,17 @@ export function pasToe(boek, actie, body, nu = new Date()) {
       };
       const voldaan = bool(body.voldaan);
       boek.aangiften[q] = { ...huidig, voldaan, ingediend: bool(body.ingediend) || voldaan };
+      break;
+    }
+    case "checklist.zet": {
+      const q = Number(body.kwartaal);
+      if (![1, 2, 3, 4].includes(q)) return afgewezen("Ongeldig kwartaal.");
+      if (!CHECKLIST_ITEMS.includes(body.sleutel)) return afgewezen("Onbekend checklistpunt.");
+      if (typeof body.waarde !== "boolean") return afgewezen("Ongeldige waarde.");
+      boek.checklist = normaliseerChecklist(boek.checklist);
+      const rij = { ...(boek.checklist[q] || {}) };
+      if (body.waarde) rij[body.sleutel] = true; else delete rij[body.sleutel];
+      if (Object.keys(rij).length) boek.checklist[q] = rij; else delete boek.checklist[q];
       break;
     }
     case "instellingen.opslaan": {
