@@ -48,6 +48,16 @@
       color:var(--text); font-size:0.85rem; font-family:var(--font-body); transition:border-color 0.2s ease; }
     select:focus, input:focus, textarea:focus { border-color:var(--orange); }
     .jaarkeuze select { width:auto; padding:7px 10px; }
+    /* Bedrijfsfilter: segmented control naast het boekjaar */
+    .bedrijfkeuze { display:inline-flex; padding:3px; gap:2px; background:var(--bg); border:1px solid var(--border); border-radius:6px; }
+    .seg { background:transparent; border:none; border-radius:4px; color:var(--muted); font-family:var(--font-body); font-size:0.78rem; font-weight:600;
+           padding:6px 12px; cursor:pointer; line-height:1.2; white-space:nowrap;
+           transition:color 0.2s ease, background-color 0.2s ease, transform 0.15s var(--ease); }
+    .seg:hover { color:var(--text); background:var(--float); }
+    .seg:active { transform:translateY(1px); }
+    .seg:focus-visible { outline:2px solid var(--orange); outline-offset:2px; }
+    .seg[aria-checked=true] { background:var(--orange); color:#000; box-shadow:0 6px 14px -8px rgba(255,140,0,0.6); }
+    .seg[aria-checked=true]:hover { background:var(--orange); color:#000; }
     label { display:block; font-size:0.66rem; letter-spacing:0.08em; text-transform:uppercase; color:var(--muted); margin-bottom:5px; }
 
     /* KPI-kaarten: base → elevated → floating */
@@ -103,6 +113,8 @@
     .b-open { background:rgba(160,152,144,0.16); color:var(--muted); }
     .b-ingediend { background:rgba(255,140,0,0.16); color:var(--orange); }
     .b-voldaan { background:rgba(95,208,138,0.16); color:var(--groen); }
+    .b-bedrijf { background:rgba(160,152,144,0.14); color:var(--muted); margin-left:6px; }
+    .b-bedrijf.kampr { background:rgba(255,140,0,0.12); color:var(--orange); }
     .b-start, .b-verlegd { background:rgba(255,140,0,0.12); color:var(--orange); margin-left:6px; }
     .btw-split { display:flex; flex-direction:column; gap:8px; }
     .split-regel { display:flex; justify-content:space-between; align-items:center; gap:14px; padding:10px 12px; border-radius:6px; background:var(--elev); border:1px solid var(--border); border-left-width:3px; }
@@ -199,6 +211,11 @@
         <label for="jaar-select" class="vh">Boekjaar</label>
         <select id="jaar-select" aria-label="Boekjaar"></select>
       </div>
+      <div class="bedrijfkeuze" id="bedrijf-filter" role="radiogroup" aria-label="Bedrijfsonderdeel">
+        <button class="seg" type="button" role="radio" aria-checked="true" data-bedrijf="alles">Alles</button>
+        <button class="seg" type="button" role="radio" aria-checked="false" tabindex="-1" data-bedrijf="MVDBmedia">MVDBmedia</button>
+        <button class="seg" type="button" role="radio" aria-checked="false" tabindex="-1" data-bedrijf="Kampr">Kampr</button>
+      </div>
       <a class="btn btn-ghost" href="/admin/overzicht/">Overzicht</a>
       <a class="btn btn-oranje" href="/admin/factuur/">Nieuw document</a>
       <button class="btn btn-ghost" id="logout-knop" type="button">Uitloggen</button>
@@ -267,6 +284,8 @@
           <div class="veld"><label for="oz-klant">Klant</label><input type="text" id="oz-klant" maxlength="120"></div>
         </div>
         <div class="rij">
+          <div class="veld"><label for="oz-bedrijf">Bedrijf</label>
+            <select id="oz-bedrijf" required><option value="MVDBmedia">MVDBmedia</option><option value="Kampr">Kampr</option></select></div>
           <div class="veld"><label for="oz-netto">Bedrag excl. btw (€)</label><input type="number" id="oz-netto" step="0.01" inputmode="decimal" required></div>
           <div class="veld"><label for="oz-tarief">Btw-tarief</label>
             <select id="oz-tarief"><option value="21">21%</option><option value="9">9%</option><option value="0">0% (o.a. verlegd / vrijgesteld)</option></select></div>
@@ -304,6 +323,8 @@
           <div class="veld" style="grid-column:span 2;"><label for="ko-omschrijving">Omschrijving</label><input type="text" id="ko-omschrijving" maxlength="200" required></div>
         </div>
         <div class="rij">
+          <div class="veld"><label for="ko-bedrijf">Bedrijf</label>
+            <select id="ko-bedrijf" required><option value="MVDBmedia">MVDBmedia</option><option value="Kampr">Kampr</option></select></div>
           <div class="veld"><label for="ko-netto">Bedrag excl. btw (€)</label><input type="number" id="ko-netto" step="0.01" inputmode="decimal" required></div>
           <div class="veld"><label for="ko-tarief">Btw invullen met</label>
             <select id="ko-tarief"><option value="21">21%</option><option value="9">9%</option><option value="0">0%</option><option value="verlegd-eu">Btw verlegd (EU) - Rubriek 4b</option><option value="verlegd-non_eu">Btw verlegd (Buiten EU) - Rubriek 4a</option><option value="">Handmatig</option></select></div>
@@ -344,6 +365,7 @@
     <!-- INKOMSTENBELASTING -->
     <section role="tabpanel" id="paneel-ib" aria-labelledby="tab-ib" hidden>
       <div class="waarschuwing" id="ib-waarschuwing" hidden></div>
+      <div class="waarschuwing" id="ib-filter-melding" role="note" hidden>Inkomstenbelasting en ondernemersaftrek worden berekend over het totaal van beide handelsnamen. Selecteer 'Alles' voor de volledige belastingindicatie.</div>
       <div class="ib-grid">
         <form class="kaart" id="form-instellingen" autocomplete="off">
           <h3>Uitgangspunten</h3>

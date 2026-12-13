@@ -244,5 +244,48 @@ is('instellingen geldig', inst.ok === true, JSON.stringify(inst));
 gelijk('extraWinst', inst.instellingen?.extraWinst, 500);
 is('startdatum ongeldig', V.schoonInstellingen({ startdatum: 'morgen' }, 2026).ok === false);
 
+// ---- bedrijf (MVDBmedia / Kampr)
+{
+  const o = V.schoonOmzet({ datum: '2026-07-01', omschrijving: 'x', netto: 100, tarief: 21 }, 2026);
+  gelijk('omzet zonder bedrijf: nog leeg in schoon (default in pasToe)', o.item?.bedrijf, undefined);
+  is('ongeldig bedrijf omzet geweigerd', V.schoonOmzet({ datum: '2026-07-01', omschrijving: 'x', netto: 100, tarief: 21, bedrijf: 'Foo' }, 2026).ok === false);
+  is('ongeldig bedrijf kosten geweigerd', V.schoonKosten({ datum: '2026-07-01', omschrijving: 'x', netto: 100, btw: 21, bedrijf: 'kampr' }, 2026).ok === false);
+  const boek = V.leegBoek(2026);
+  let res = V.pasToe(boek, 'omzet.opslaan', { item: { datum: '2026-07-01', omschrijving: 'a', netto: 100, tarief: 21 } });
+  gelijk('nieuwe omzet default MVDBmedia', res.boek.omzet[0].bedrijf, 'MVDBmedia');
+  res = V.pasToe(boek, 'kosten.opslaan', { item: { datum: '2026-07-02', omschrijving: 'k', netto: 50, btw: 10.5, bedrijf: 'Kampr' } });
+  gelijk('kosten Kampr opgeslagen', res.boek.kosten[0].bedrijf, 'Kampr');
+  const kid = res.boek.kosten[0].id;
+  res = V.pasToe(boek, 'kosten.opslaan', { item: { id: kid, datum: '2026-07-02', omschrijving: 'k2', netto: 50, btw: 10.5 } });
+  gelijk('bewerken zonder bedrijf behoudt Kampr', res.boek.kosten[0].bedrijf, 'Kampr');
+  res = V.pasToe(boek, 'omzet.importeer', { items: [{ bron: 'factuur:1', datum: '2026-07-03', omschrijving: 'f', netto: 10, tarief: 21 }] });
+  gelijk('import default MVDBmedia', res.boek.omzet[1].bedrijf, 'MVDBmedia');
+  const oud = V.normaliseerBedrijven([{ id: 'x' }, { id: 'y', bedrijf: 'Kampr' }, { id: 'z', bedrijf: 'rommel' }]);
+  gelijk('oud record → MVDBmedia', oud[0].bedrijf, 'MVDBmedia');
+  gelijk('Kampr blijft Kampr', oud[1].bedrijf, 'Kampr');
+  gelijk('onbekende waarde → MVDBmedia', oud[2].bedrijf, 'MVDBmedia');
+
+  const d = {
+    omzet: [
+      { id: 1, datum: '2026-07-01', netto: 1000, tarief: 21, kwartaal: 3 },
+      { id: 2, datum: '2026-07-02', netto: 500, tarief: 21, kwartaal: 3, bedrijf: 'Kampr' },
+    ],
+    kosten: [
+      { id: 3, datum: '2026-07-03', netto: 100, btw: 21, kwartaal: 3, bedrijf: 'Kampr' },
+      { id: 4, datum: '2026-07-04', netto: 40, btw: 8.4, kwartaal: 3 },
+    ],
+    aangiften: { 3: { ingediend: true, voldaan: false, btwOmzet: 999, voorbelasting: 1 } },
+  };
+  const tot = B.berekenJaar(d), mv = B.berekenJaar(B.filterBoek(d, 'MVDBmedia')), kp = B.berekenJaar(B.filterBoek(d, 'Kampr'));
+  gelijk('filter alles = zelfde object', B.filterBoek(d, 'alles'), d);
+  gelijk('MVDBmedia omzet', mv.omzetNetto, 1000);
+  gelijk('Kampr omzet', kp.omzetNetto, 500);
+  gelijk('Kampr kosten', kp.kostenNetto, 100);
+  gelijk('Kampr winst', kp.winst, 400);
+  gelijk('MVDBmedia btw-saldo (ongefilterde aangifte telt niet mee)', mv.btwSaldo, 210 - 8.4);
+  gelijk('Kampr btw-saldo', kp.btwSaldo, 105 - 21);
+  gelijk('deelwinsten tellen op tot totaal (zonder aangifte)', B.berekenJaar(B.filterBoek({ ...d, aangiften: {} }, 'alles')).winst, mv.winst + kp.winst);
+}
+
 console.log(fouten ? `\n${fouten} test(s) mislukt` : '✓ belasting- en validatietests: geen fouten');
 process.exit(fouten ? 1 : 0);

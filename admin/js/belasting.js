@@ -27,6 +27,23 @@
     },
   };
   const BASISJAAR = 2026;
+  const BEDRIJVEN = ["MVDBmedia", "Kampr"];
+  const STANDAARD_BEDRIJF = "MVDBmedia";
+
+  // Handelsnaam van een omzet-/kostenpost; oude records zonder veld horen bij MVDBmedia.
+  const bedrijfVan = (r) => (r && BEDRIJVEN.includes(r.bedrijf) ? r.bedrijf : STANDAARD_BEDRIJF);
+
+  // Boek beperkt tot één handelsnaam (bedrijf = "MVDBmedia" | "Kampr"); "alles"/leeg geeft het boek ongewijzigd terug.
+  // Aangiftes (ingediend/voldaan, aangegeven bedragen) gelden voor beide handelsnamen samen en vervallen dus in een deelweergave.
+  function filterBoek(data, bedrijf) {
+    if (!BEDRIJVEN.includes(bedrijf)) return data;
+    return {
+      ...data,
+      omzet: (data.omzet || []).filter((r) => bedrijfVan(r) === bedrijf),
+      kosten: (data.kosten || []).filter((k) => bedrijfVan(k) === bedrijf),
+      aangiften: {},
+    };
+  }
   const VERLEGD_TARIEF = 21;
 
   const naarCent = (euro) => Math.round((Number(euro) || 0) * 100);
@@ -235,7 +252,7 @@
   }
 
   const api = {
-    PARAMS, VERLEGD_TARIEF, verlegdRegio, kwartaalVan, deadline, parameters, rond,
+    PARAMS, VERLEGD_TARIEF, BEDRIJVEN, STANDAARD_BEDRIJF, bedrijfVan, filterBoek, verlegdRegio, kwartaalVan, deadline, parameters, rond,
     berekenKwartaal, berekenJaar, berekenInkomstenbelasting,
     arbeidskorting, algemeneHeffingskorting,
   };

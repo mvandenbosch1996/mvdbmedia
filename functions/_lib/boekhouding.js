@@ -7,6 +7,10 @@ export const MAX_BEDRAG = 10_000_000;
 export const MAX_REGELS = 2000;
 export const MAX_IMPORT = 500;
 
+// Handelsnamen onder dezelfde eenmanszaak. Ontbrekend op een record (oudere data/client) = standaard.
+export const BEDRIJVEN = ["MVDBmedia", "Kampr"];
+export const STANDAARD_BEDRIJF = "MVDBmedia";
+
 // Bijlage bij een kostenpost: bestand staat in KV onder "bon-<uuid>" en wordt alleen via /api/bon geserveerd.
 export const BON_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export const bonUrl = (id) => `/api/bon?id=${id}`;
@@ -52,6 +56,12 @@ const tekst = (v, max) =>
 
 const fout = (error) => ({ ok: false, error });
 
+// undefined/null/"" = (nog) niet opgegeven; anders moet het exact een bekende handelsnaam zijn.
+function schoonBedrijf(v) {
+  if (v === undefined || v === null || v === "") return { ok: true, bedrijf: undefined };
+  return BEDRIJVEN.includes(v) ? { ok: true, bedrijf: v } : fout("Ongeldig bedrijf (MVDBmedia of Kampr).");
+}
+
 function basis(input, jaar, { voorStart = false } = {}) {
   const datum = tekst(input.datum, 10);
   if (!geldigeDatum(datum)) return fout("Ongeldige datum.");
@@ -72,10 +82,13 @@ export function schoonOmzet(input, jaar) {
   if (!TARIEVEN.includes(tarief)) return fout("Btw-tarief moet 21%, 9% of 0% zijn.");
   const bron = input.bron ? tekst(input.bron, 60) : "";
   if (bron && !/^factuur:[A-Za-z0-9-]{1,40}$/.test(bron)) return fout("Ongeldige bron.");
+  const bd = schoonBedrijf(input.bedrijf);
+  if (!bd.ok) return bd;
   return {
     ok: true,
     item: {
       id: tekst(input.id, 60) || undefined,
+      bedrijf: bd.bedrijf,
       datum: b.datum, omschrijving: b.omschrijving, klant: tekst(input.klant, 120),
       netto: b.netto, tarief, kwartaal: kwartaalVan(b.datum), ...(bron ? { bron } : {}),
     },
@@ -97,6 +110,8 @@ export function schoonKosten(input, jaar) {
   // eu = rubriek 4b, non_eu = rubriek 4a. Ontbreekt de regio (oudere client), dan geldt eu zoals voorheen.
   const regio = input.verlegdRegio === undefined || input.verlegdRegio === null || input.verlegdRegio === "" ? "eu" : input.verlegdRegio;
   if (verlegd && regio !== "eu" && regio !== "non_eu") return fout("Ongeldige regio voor btw verlegd (eu of non_eu).");
+  const bd = schoonBedrijf(input.bedrijf);
+  if (!bd.ok) return bd;
 
   let kwartaal = kwartaalVan(b.datum);
   if (voorStart) {
@@ -114,6 +129,7 @@ export function schoonKosten(input, jaar) {
     ok: true,
     item: {
       id: tekst(input.id, 60) || undefined,
+      bedrijf: bd.bedrijf,
       datum: b.datum, omschrijving: b.omschrijving, netto: b.netto, btw, voorStart, kwartaal,
       ...(verlegd ? { verlegd: true, verlegdRegio: regio } : {}),
       ...(factuurUrl !== undefined ? { factuur_url: factuurUrl } : {}),
@@ -166,6 +182,12 @@ export function leegBoek(jaar) {
   };
 }
 
+// Zet op elk record een geldige handelsnaam; bestaande posten zonder veld worden MVDBmedia.
+export function normaliseerBedrijven(lijst) {
+  return (Array.isArray(lijst) ? lijst : []).map((r) =>
+    r && BEDRIJVEN.includes(r.bedrijf) ? r : { ...r, bedrijf: STANDAARD_BEDRIJF });
+}
+
 export function geldigJaar(j) {
   const n = Number(j);
   return Number.isInteger(n) && n >= 2020 && n <= 2100 ? n : null;
@@ -183,12 +205,15 @@ export function pasToe(boek, actie, body, nu = new Date()) {
     if (item.id) {
       const i = lijst.findIndex((x) => x.id === item.id);
       if (i < 0) return afgewezen("Regel niet gevonden.", 404);
+      // Niet opgegeven bedrijf = bestaande waarde behouden (default MVDBmedia).
+      if (!item.bedrijf) item.bedrijf = BEDRIJVEN.includes(lijst[i].bedrijf) ? lijst[i].bedrijf : STANDAARD_BEDRIJF;
       if (lijst[i].bron && !item.bron) item.bron = lijst[i].bron;
       if (item.factuur_url === undefined && lijst[i].factuur_url) item.factuur_url = lijst[i].factuur_url;
       if (item.factuur_url === "") delete item.factuur_url;
       lijst[i] = item;
     } else {
       if (lijst.length >= MAX_REGELS) return afgewezen("Maximum aantal regels bereikt.");
+      if (!item.bedrijf) item.bedrijf = STANDAARD_BEDRIJF;
       if (item.factuur_url === "") delete item.factuur_url;
       item.id = nieuweId();
       lijst.push(item);
@@ -222,6 +247,7 @@ export function pasToe(boek, actie, body, nu = new Date()) {
         if (bekend.has(s.item.bron)) { overgeslagen++; continue; }
         if (boek.omzet.length >= MAX_REGELS) return afgewezen("Maximum aantal regels bereikt.");
         s.item.id = nieuweId();
+        if (!s.item.bedrijf) s.item.bedrijf = STANDAARD_BEDRIJF;
         boek.omzet.push(s.item);
         bekend.add(s.item.bron);
         toegevoegd++;

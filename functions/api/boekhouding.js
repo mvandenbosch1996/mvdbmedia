@@ -6,7 +6,7 @@
 
 import { parseCookie, verifySession } from "../_lib/auth.js";
 import { isCrossSite } from "../_lib/abuse.js";
-import { bonIdUitUrl, geldigJaar, leegBoek, pasToe } from "../_lib/boekhouding.js";
+import { bonIdUitUrl, geldigJaar, leegBoek, normaliseerBedrijven, pasToe } from "../_lib/boekhouding.js";
 
 const KEY = (jaar) => `boek-${jaar}`;
 const MAX_BODY_BYTES = 400_000;
@@ -30,8 +30,8 @@ async function laadBoek(env, jaar) {
     const b = JSON.parse(raw);
     return {
       ...leeg, ...b, jaar,
-      omzet: Array.isArray(b.omzet) ? b.omzet : [],
-      kosten: Array.isArray(b.kosten) ? b.kosten : [],
+      omzet: normaliseerBedrijven(b.omzet),
+      kosten: normaliseerBedrijven(b.kosten),
       aangiften: b.aangiften && typeof b.aangiften === "object" ? b.aangiften : {},
       instellingen: { ...leeg.instellingen, ...(b.instellingen || {}) },
     };
