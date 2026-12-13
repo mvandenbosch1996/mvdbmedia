@@ -6,7 +6,7 @@ const ACTION_DOMAINS = new Set(["light", "switch", "input_boolean", "fan"]);
 export const haReady = (env) => Boolean(env.HA_URL && env.HA_TOKEN && /^https?:\/\//.test(env.HA_URL));
 const base = (env) => env.HA_URL.replace(/\/+$/, "");
 
-async function haFetch(env, path, init = {}, ms = 5000) {
+export async function haFetch(env, path, init = {}, ms = 5000) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), ms);
   try {

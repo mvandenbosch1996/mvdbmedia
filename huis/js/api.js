@@ -21,6 +21,7 @@ export const api = {
   saveConfig: (cfg) => send("POST", "config", cfg),
   state: () => call("state"),
   action: (deviceId, action, params) => send("POST", "action", { deviceId, action, params }),
+  discover: (body) => send("POST", "discover", body),
   devices: () => call("devices"),
   revoke: (id) => call(`devices?id=${encodeURIComponent(id)}`, { method: "DELETE" }),
   uploadPlan: (zone, blob) => call(`plan?zone=${encodeURIComponent(zone)}`, { method: "PUT", headers: { "Content-Type": blob.type }, body: blob }),

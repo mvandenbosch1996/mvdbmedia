@@ -122,6 +122,31 @@
     <p class="muted">Koppel apparaten hier één keer. Daarna kies je ze bij &lsquo;Nieuw apparaat&rsquo; uit een lijst en plaats je ze op de plattegrond.</p>
     <ul class="sessions" id="linked-list"></ul>
     <p class="muted" id="linked-empty" hidden>Nog geen gekoppelde apparaten.</p>
+    <section class="import" aria-labelledby="imp-title">
+      <h3 class="sub-title" id="imp-title">Ophalen vanuit hub</h3>
+      <p class="muted">Haal apparaten en kamers op uit Home Assistant of een publieke https-API en vink aan wat je wilt koppelen. Geen lokale adressen (IP, .local, .lan, .home).</p>
+      <form id="imp-form" novalidate>
+        <label class="field"><span>Bron</span><select name="source">
+          <option value="home_assistant">Home Assistant (server-koppeling)</option>
+          <option value="url">Publieke https-URL / API</option></select></label>
+        <div id="imp-url-fields" hidden>
+          <label class="field"><span>API-URL (publiek https)</span><input name="url" type="url" maxlength="300" placeholder="https://hub.voorbeeld.nl/api/devices" spellcheck="false" autocomplete="off"></label>
+          <label class="field"><span>Token (optioneel, wordt niet opgeslagen)</span><input name="token" type="password" maxlength="600" autocomplete="off" spellcheck="false"></label>
+        </div>
+        <p class="form-error" id="imp-error" role="alert" hidden></p>
+        <div class="dlg-actions"><button type="submit" class="btn btn--ghost" id="imp-fetch"><span class="btn-label">Apparaten ophalen</span></button></div>
+      </form>
+      <div id="imp-result" hidden>
+        <div class="imp-bar">
+          <label class="imp-filter"><span class="sr-only">Zoek apparaat</span><input type="search" id="imp-search" placeholder="Zoeken…" autocomplete="off"></label>
+          <button type="button" class="btn btn--ghost" id="imp-all"><span class="btn-label">Alles selecteren</span></button>
+        </div>
+        <div id="imp-groups" class="imp-groups"></div>
+        <p class="muted" id="imp-count" aria-live="polite"></p>
+        <div class="dlg-actions"><span class="grow"></span>
+          <button type="button" class="btn btn--primary" id="imp-add" disabled><span class="btn-label">Geselecteerde koppelen</span></button></div>
+      </div>
+    </section>
     <form id="link-form" novalidate>
       <h3 class="sub-title" id="link-form-title">Nieuw gekoppeld apparaat</h3>
       <label class="field"><span>Naam</span><input name="name" maxlength="60" required></label>

@@ -169,3 +169,22 @@ input[type=range]{padding:0;accent-color:var(--amber);min-height:32px}
 #dev-form select[name="linkedId"]{border-color:var(--line2)}
 #dev-form input:disabled,#dev-form select:disabled{opacity:.6;cursor:not-allowed}
 @media(max-width:560px){.sessions li:has(.li-actions){flex-direction:column;align-items:stretch}.sessions li .li-actions .btn{flex:1}}
+
+/* hub-import */
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.import .sub-title{margin-top:var(--s5)}
+.imp-bar{display:flex;gap:var(--s2);align-items:center;margin-top:var(--s4)}
+.imp-bar .imp-filter{flex:1}
+.imp-groups{display:grid;gap:var(--s3);margin-top:var(--s3);max-height:min(46dvh,420px);overflow:auto;padding-right:2px}
+.imp-group{margin:0;padding:var(--s2) var(--s3) var(--s3);border:1px solid var(--line);border-radius:14px;background:var(--bg1);min-width:0}
+.imp-group legend{padding:0 var(--s2);width:100%}
+.imp-list{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.imp-check{display:flex;align-items:center;gap:var(--s3);min-height:44px;cursor:pointer;padding:2px var(--s2);border-radius:10px}
+.imp-check:hover{background:rgba(255,255,255,.04)}
+.imp-check:has(input:focus-visible){outline:2px solid var(--amber);outline-offset:1px}
+.imp-check input{width:20px;min-height:20px;height:20px;flex:none;accent-color:var(--amber);padding:0}
+.imp-check input:disabled{cursor:not-allowed}
+.imp-check:has(input:disabled){opacity:.55;cursor:not-allowed}
+.imp-gname{font-weight:600}
+.imp-gcount{margin-left:auto;color:var(--muted);font-size:.78rem}
+.imp-dname{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}

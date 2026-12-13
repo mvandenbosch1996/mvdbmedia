@@ -2,6 +2,7 @@
 import { $, h, toast } from "./dom.js";
 import { S } from "./store.js";
 import { persistConfig } from "./config.js";
+import { initImport, resetImport } from "./import.js";
 
 export const TYPE_LABELS = { light: "Lamp", camera: "Camera", solar: "Zonnepanelen", washer: "Wasmachine", switch: "Schakelaar", sensor: "Sensor" };
 export const INT_LABELS = { mock: "Demo", home_assistant: "Home Assistant", tuya: "Tuya", smartthings: "SmartThings" };
@@ -28,7 +29,7 @@ function reset(l = null) {
   showExtras();
 }
 
-function renderList() {
+export function renderList() {
   const list = S.config.linked || [];
   $("#linked-empty").hidden = list.length > 0;
   $("#linked-list").replaceChildren(...list.map((l) => {
@@ -43,6 +44,7 @@ function renderList() {
 
 export function openLinked() {
   reset();
+  resetImport();
   renderList();
   $("#link-dlg").showModal();
 }
@@ -84,4 +86,5 @@ export function initLinked() {
   form().addEventListener("submit", onSubmit);
   form().type.addEventListener("change", showExtras);
   $("#link-cancel").addEventListener("click", () => reset());
+  initImport(renderList);
 }
