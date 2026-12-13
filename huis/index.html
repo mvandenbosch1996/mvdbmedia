@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0d0f14">
+  <title>Huis</title>
+  <link rel="preload" href="/fonts/bebas-neue-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/fonts/fonts.css">
+  <link rel="stylesheet" href="/huis/huis.css">
+</head>
+<body>
+  <a class="skip" href="#main">Naar inhoud</a>
+
+  <header class="top">
+    <h1 class="brand"><span class="brand-dot" aria-hidden="true"></span>Huis</h1>
+    <div class="top-actions" id="top-actions" hidden>
+      <button type="button" class="btn btn--ghost" id="edit-toggle" aria-pressed="false"><span class="btn-label">Indeling &amp; apparaten beheren</span></button>
+      <button type="button" class="btn btn--icon" id="settings-btn" aria-label="Instellingen: apparaten en sessies" data-icon="gear"></button>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <!-- LOGIN -->
+    <section id="login" class="login" hidden aria-labelledby="login-title">
+      <form class="card card--float" id="login-form" autocomplete="on" novalidate>
+        <h2 id="login-title" class="card-title">Inloggen</h2>
+        <p class="muted">Eén keer per apparaat. Je blijft ingelogd tot je dit apparaat intrekt.</p>
+        <label class="field"><span>Wachtwoord</span>
+          <input type="password" name="wachtwoord" id="pw" autocomplete="current-password" required maxlength="256" autofocus></label>
+        <label class="field"><span>Naam van dit apparaat</span>
+          <input type="text" name="naam" id="devname" maxlength="40" autocomplete="off" placeholder="bijv. iPad keuken"></label>
+        <p class="form-error" id="login-error" role="alert" hidden></p>
+        <button type="submit" class="btn btn--primary" id="login-submit"><span class="btn-label">Inloggen</span></button>
+      </form>
+    </section>
+
+    <!-- APP -->
+    <div id="app" class="app" hidden>
+      <div class="tabbar">
+        <div class="tabs" id="tabs" role="tablist" aria-label="Zones"></div>
+      </div>
+      <div class="layout">
+        <section class="stage" aria-label="Plattegrond">
+          <div class="toolbar" id="toolbar" hidden>
+            <button type="button" class="btn btn--primary" id="add-device"><span class="btn-label">+ Nieuw apparaat toevoegen</span></button>
+            <button type="button" class="btn" id="upload-plan"><span class="btn-label">Plattegrond uploaden</span></button>
+            <button type="button" class="btn btn--ghost" id="delete-plan" hidden><span class="btn-label">Plattegrond verwijderen</span></button>
+            <input type="file" id="plan-file" accept="image/png,image/jpeg,image/webp" hidden>
+          </div>
+          <div class="plan-shell" id="plan-shell"></div>
+          <p class="hint" id="edit-hint" hidden>Sleep een apparaat naar de juiste plek. Tik of klik om te wijzigen.</p>
+        </section>
+        <aside class="panel" id="panel" aria-label="Status"></aside>
+      </div>
+    </div>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- Camera -->
+  <dialog id="cam-dlg" class="dlg dlg--wide" aria-labelledby="cam-title">
+    <div class="dlg-head"><h2 id="cam-title" class="card-title">Camera</h2>
+      <button type="button" class="btn btn--icon" data-close aria-label="Sluiten" data-icon="close"></button></div>
+    <div class="cam-view"><img id="cam-img" alt="Live snapshot van de camera"><p class="muted cam-note" id="cam-note"></p></div>
+  </dialog>
+
+  <!-- Lamp: dimmer + kleur -->
+  <dialog id="light-dlg" class="dlg" aria-labelledby="light-title">
+    <div class="dlg-head"><h2 id="light-title" class="card-title">Lamp</h2>
+      <button type="button" class="btn btn--icon" data-close aria-label="Sluiten" data-icon="close"></button></div>
+    <button type="button" class="btn btn--primary btn--block" id="light-power"><span class="btn-label">Aan / uit</span></button>
+    <label class="field"><span>Helderheid <output id="light-bri-out">100%</output></span>
+      <input type="range" id="light-bri" min="1" max="100" value="100"></label>
+    <div class="field"><span>Kleur</span><div class="swatches" id="light-swatches" role="group" aria-label="Kleur"></div></div>
+  </dialog>
+
+  <!-- Apparaat toevoegen / wijzigen -->
+  <dialog id="dev-dlg" class="dlg" aria-labelledby="dev-title">
+    <form id="dev-form" novalidate>
+      <div class="dlg-head"><h2 id="dev-title" class="card-title">Apparaat</h2>
+        <button type="button" class="btn btn--icon" data-close aria-label="Sluiten" data-icon="close"></button></div>
+      <label class="field"><span>Naam</span><input name="name" maxlength="60" required></label>
+      <div class="row">
+        <label class="field"><span>Type</span><select name="type">
+          <option value="light">Lamp</option><option value="camera">Camera</option><option value="solar">Zonnepanelen</option>
+          <option value="washer">Wasmachine</option><option value="switch">Schakelaar</option><option value="sensor">Sensor</option></select></label>
+        <label class="field"><span>Icoon</span><select name="icon"></select></label>
+      </div>
+      <label class="field"><span>Zone</span><select name="zoneId"></select></label>
+      <div class="row">
+        <label class="field"><span>Koppeling</span><select name="integration">
+          <option value="mock">Demo (mock)</option><option value="home_assistant">Home Assistant</option>
+          <option value="tuya">Tuya (nog niet actief)</option><option value="smartthings">SmartThings (nog niet actief)</option></select></label>
+        <label class="field"><span>Entity-ID</span><input name="entityId" maxlength="120" placeholder="light.woonkamer" autocomplete="off" spellcheck="false"></label>
+      </div>
+      <label class="field" data-for="solar"><span>Dagopbrengst-entiteit (optioneel)</span><input name="todayEntityId" maxlength="120" placeholder="sensor.solar_energy_today" spellcheck="false"></label>
+      <label class="field" data-for="washer"><span>Resttijd-entiteit (optioneel)</span><input name="remainingEntityId" maxlength="120" placeholder="sensor.wasmachine_resttijd" spellcheck="false"></label>
+      <label class="field" data-for="camera"><span>Snapshot-URL (optioneel, https)</span><input name="snapshotUrl" type="url" maxlength="300" placeholder="https://…/snapshot.jpg" spellcheck="false"></label>
+      <label class="field" data-for="sensor"><span>Eenheid (optioneel)</span><input name="unit" maxlength="12" placeholder="°C"></label>
+      <p class="form-error" id="dev-error" role="alert" hidden></p>
+      <div class="dlg-actions">
+        <button type="button" class="btn btn--danger" id="dev-delete"><span class="btn-label">Verwijderen</span></button>
+        <span class="grow"></span>
+        <button type="button" class="btn btn--ghost" data-close><span class="btn-label">Annuleren</span></button>
+        <button type="submit" class="btn btn--primary"><span class="btn-label">Opslaan</span></button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Instellingen: apparaten & sessies -->
+  <dialog id="set-dlg" class="dlg dlg--wide" aria-labelledby="set-title">
+    <div class="dlg-head"><h2 id="set-title" class="card-title">Apparaten &amp; Sessies</h2>
+      <button type="button" class="btn btn--icon" data-close aria-label="Sluiten" data-icon="close"></button></div>
+    <p class="muted">Apparaten die zijn ingelogd. Trek een apparaat in en het moet opnieuw inloggen.</p>
+    <ul class="sessions" id="sessions"></ul>
+    <div class="dlg-actions"><span class="grow"></span>
+      <button type="button" class="btn btn--ghost" id="logout"><span class="btn-label">Dit apparaat uitloggen</span></button></div>
+  </dialog>
+
+  <script type="module" src="/huis/js/main.js"></script>
+</body>
+</html>
