@@ -348,6 +348,12 @@ gelijk('filter combi: bedrijf + type + zoek', ids('kosten', { bedrijf: 'MVDBmedi
 
 // ---- kwartaal- en maandvergelijking
 {
+  const ow = T.omzetWinstPerBedrijf(tb);
+  gelijk('winstoverzicht: 3 rijen Totaal/MVDBmedia/Kampr', ow.rijen.map((r) => r.label).join(','), 'Totaal,MVDBmedia,Kampr');
+  gelijk('winstoverzicht: winst = omzet - kosten', ow.rijen.every((r) => Math.round((r.omzet - r.kosten) * 100) === Math.round(r.winst * 100)), true);
+  const kp = T.kwartaalPerBedrijf(tb, 2026, 0);
+  gelijk('kwartaalsplitsing: 4 kwartalen x 3 rijen', kp.groepen.length + 'x' + kp.groepen[0].rijen.length, '4x3');
+  gelijk('kwartaalsplitsing: totalen = vergelijking totaal', kp.totalen[2].omzet, T.periodeVergelijking(tb, 2026, 'kwartaal', 0).totaal.omzet);
   const vk = T.periodeVergelijking(tb, 2026, 'kwartaal', 0);
   gelijk('kwartaalvergelijking: 4 rijen', vk.rijen.length, 4);
   gelijk('kwartaal Q3 omzet', vk.rijen[2].omzet, 1550.5);

@@ -168,6 +168,38 @@
     };
   }
 
+  // ---------- omzet & winst per onderneming ----------
+  const ONDERNEMINGEN = () => [["alles", "Totaal"]].concat(B.BEDRIJVEN.map((b) => [b, b]));
+  const margeVan = (omzetC, verschilC) => (omzetC > 0 ? verschilC / omzetC : null);
+
+  // Jaaroverzicht: Totaal, MVDBmedia, Kampr, alles in centen. sluitend = som van de bedrijven is gelijk aan het totaal
+  // (kan afwijken als een kwartaal uit een ingediende aangifte komt; die geldt voor beide bedrijven samen).
+  function omzetWinstPerBedrijf(data) {
+    const rijen = ONDERNEMINGEN().map(([sleutel, label]) => {
+      const j = B.berekenJaar(sleutel === "alles" ? data : B.filterBoek(data, sleutel));
+      const o = cent(j.omzetNetto), k = cent(j.kostenNetto), v = o - k;
+      return { sleutel, label, omzet: euro(o), kosten: euro(k), winst: euro(v), marge: margeVan(o, v), omzetC: o };
+    });
+    const som = rijen.slice(1).reduce((a, r) => a + r.omzetC, 0);
+    return { rijen, sluitend: som === rijen[0].omzetC };
+  }
+
+  // Kwartaalcijfers naast elkaar: per kwartaal MVDBmedia, Kampr en Totaal, plus jaartotalen per onderneming.
+  function kwartaalPerBedrijf(data, jaar, kwartaalFilter) {
+    const per = {};
+    for (const [sleutel] of ONDERNEMINGEN()) {
+      per[sleutel] = periodeVergelijking(sleutel === "alles" ? data : B.filterBoek(data, sleutel), jaar, "kwartaal", kwartaalFilter);
+    }
+    const volgorde = B.BEDRIJVEN.concat(["alles"]);
+    const naam = (k) => (k === "alles" ? "Totaal" : k);
+    const groepen = per.alles.rijen.map((r, i) => ({
+      sleutel: r.sleutel, label: r.label, actief: r.actief,
+      rijen: volgorde.map((k) => Object.assign({ onderneming: k, naam: naam(k) }, per[k].rijen[i])),
+    }));
+    const totalen = volgorde.map((k) => Object.assign({ onderneming: k, naam: naam(k) }, per[k].totaal));
+    return { groepen, totalen };
+  }
+
   // ---------- export ----------
   const nl2 = (n) => (Math.round((Number(n) || 0) * 100) / 100).toFixed(2).replace(".", ",");
   const datumDmj = (iso) => { const [j, m, d] = String(iso || "").split("-"); return d ? `${d}-${m}-${j}` : ""; };
@@ -221,7 +253,7 @@
 
   const api = {
     OMZET_TYPES, KOSTEN_TYPES, heeftBijlage, matchType, zoekTekst, filterRijen, omzetBtw,
-    btwReservering, periodeVergelijking, exportRijen, bouwCsv, exportBestandsnaam, csvCel, csvTekst, nl2, datumDmj,
+    btwReservering, periodeVergelijking, omzetWinstPerBedrijf, kwartaalPerBedrijf, exportRijen, bouwCsv, exportBestandsnaam, csvCel, csvTekst, nl2, datumDmj,
   };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.BoekTools = api;

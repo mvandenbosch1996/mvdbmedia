@@ -123,6 +123,9 @@ const shot = async (page, naam) => { if (SHOTS) await page.screenshot({ path: pa
   // 3. vergelijking
   const kop = await tekst(page, '#vergelijk-kosten h3');
   is('vergelijking standaard kwartaal', kop.startsWith('Kwartaalvergelijking'), kop);
+  gelijk('vergelijking standaard per onderneming: 4 koppen + 12 rijen', await page.$$eval('#vergelijk-kosten tbody tr', (r) => r.length), 16);
+  is('winstblok zichtbaar met 3 rijen', (await page.$$eval('#winst-overzicht tbody tr', (r) => r.length)) === 3);
+  await page.click('#vergelijk-kosten [data-splits="uit"]');
   gelijk('vergelijking kwartaal: 4 rijen', await page.$$eval('#vergelijk-kosten tbody tr', (r) => r.length), 4);
   await page.click('#vergelijk-kosten [data-periode="maand"]');
   gelijk('vergelijking maand: 12 rijen', await page.$$eval('#vergelijk-kosten tbody tr', (r) => r.length), 12);
@@ -209,9 +212,15 @@ const shot = async (page, naam) => { if (SHOTS) await page.screenshot({ path: pa
   const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   gelijk('mobiel dashboard: geen horizontale overflow', await overflow(), 0);
   await shot(page, 'dashboard-390');
+  for (const id of ['winst-overzicht', 'vergelijk-kosten']) {
+    const k = await page.$eval('#' + id + ' .scroll', (e) => e.scrollWidth - e.clientWidth);
+    is('mobiel ' + id + ': alle kolommen zichtbaar', k <= 0, '(' + k + 'px afgekapt)');
+  }
   await page.click('#tab-kosten');
   gelijk('mobiel kosten: geen horizontale overflow', await overflow(), 0);
   await shot(page, 'kosten-390');
+  const ks = await page.$eval('#vergelijk-kosten .scroll', (e) => e.scrollWidth - e.clientWidth);
+  is('mobiel vergelijking per onderneming: alle kolommen zichtbaar', ks <= 0, '(' + ks + 'px afgekapt)');
   await page.click('#vergelijk-kosten [data-periode="maand"]');
   gelijk('mobiel vergelijking maand: geen overflow', await overflow(), 0);
   const afgekapt = await page.$eval('#vergelijk-kosten .scroll', (e) => e.scrollWidth - e.clientWidth);
