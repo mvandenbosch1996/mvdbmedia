@@ -18,6 +18,7 @@
     zoek: { omzet: { zoek: "", type: "", zonderBijlage: false }, kosten: { zoek: "", type: "", zonderBijlage: false } },
     periode: "kwartaal",
     splits: true,
+    heelJaar: { omzet: false, kosten: false }, // "Toon heel jaar" naast een gekozen kwartaalfilter
     exportPeriode: 0,
     bedrijf: "alles",
     omzetDatumHandmatig: false,
@@ -188,6 +189,7 @@
   function resetZoek(tabel) {
     state.zoek[tabel] = { zoek: "", type: "", zonderBijlage: false };
     state.filter[tabel] = 0;
+    state.heelJaar[tabel] = false;
     $("zoek-" + tabel).value = "";
     $("type-" + tabel).value = "";
     renderFilters();
@@ -195,6 +197,11 @@
   }
 
   // ---------- kwartaal- & maandvergelijking ----------
+  // Bedrag excl. btw met de bedragen incl. btw / btw-saldo als subregel eronder.
+  const sub = (t) => `<span class="sub">${t}</span>`;
+  const bedragCel = (r, soort) => euro(r[soort]) + sub('<span class="mob-weg">incl. </span>' + euro(r[soort + "Incl"]));
+  const verschilCel = (r) => euro(r.verschil) + sub('<span class="mob-weg">btw </span>' + (r.btwSaldo < 0 ? "terug " + euro(-r.btwSaldo) : "af " + euro(r.btwSaldo)));
+
   function periodeKnoppen() {
     const knop = (attr, waarde, aan, tekst) => `<button class="seg" type="button" data-${attr}="${waarde}" aria-pressed="${aan}">${tekst}</button>`;
     const splits = state.periode === "kwartaal" && !isDeel()
@@ -223,9 +230,9 @@
     const v = T.periodeVergelijking(data, state.jaar, state.periode, state.filter[tabel]);
     const verschilKl = (n) => (n < 0 ? " negatief" : "");
     const rijen = v.rijen.map((r) =>
-      `<tr${r.actief ? ' class="actief"' : ""}><td data-label="Periode">${r.label}</td><td class="r${tabel === "omzet" ? " fk" : ""}" data-label="Omzet">${euro(r.omzet)}</td>` +
-      `<td class="r${tabel === "kosten" ? " fk" : ""}" data-label="Kosten">${euro(r.kosten)}</td>` +
-      `<td class="r${verschilKl(r.verschil)}" data-label="Verschil">${euro(r.verschil)}</td><td class="r" data-label="Marge">${pctMarge(r.marge)}</td></tr>`).join("");
+      `<tr${r.actief ? ' class="actief"' : ""}><td data-label="Periode">${r.label}</td><td class="r${tabel === "omzet" ? " fk" : ""}" data-label="Omzet">${bedragCel(r, "omzet")}</td>` +
+      `<td class="r${tabel === "kosten" ? " fk" : ""}" data-label="Kosten">${bedragCel(r, "kosten")}</td>` +
+      `<td class="r${verschilKl(r.verschil)}" data-label="Verschil">${verschilCel(r)}</td><td class="r" data-label="Marge">${pctMarge(r.marge)}</td></tr>`).join("");
     const t = v.totaal;
     const deel = isDeel() ? ` · ${esc(state.bedrijf)}` : "";
     const noot = [];
@@ -239,29 +246,33 @@
       `<div class="scroll"><table class="compact"><caption class="vh">Omzet, kosten en verschil per ${state.periode}</caption>` +
       `<thead><tr><th>Periode</th><th class="r">Omzet</th><th class="r">Kosten</th><th class="r">Verschil</th><th class="r">Marge</th></tr></thead>` +
       `<tbody>${rijen}</tbody>` +
-      `<tfoot><tr><td data-label="Totaal">Totaal</td><td class="r" data-label="Omzet">${euro(t.omzet)}</td><td class="r" data-label="Kosten">${euro(t.kosten)}</td>` +
-      `<td class="r${verschilKl(t.verschil)}" data-label="Verschil">${euro(t.verschil)}</td><td class="r" data-label="Marge">${pctMarge(t.marge)}</td></tr></tfoot></table></div>` +
+      `<tfoot><tr><td data-label="Totaal">Totaal</td><td class="r" data-label="Omzet">${bedragCel(t, "omzet")}</td><td class="r" data-label="Kosten">${bedragCel(t, "kosten")}</td>` +
+      `<td class="r${verschilKl(t.verschil)}" data-label="Verschil">${verschilCel(t)}</td><td class="r" data-label="Marge">${pctMarge(t.marge)}</td></tr></tfoot></table></div>` +
       (noot.length ? `<p class="hint">${esc(noot.join(" "))}</p>` : "");
   }
 
   // Kwartaalvergelijking met uitsplitsing: per kwartaal MVDBmedia, Kampr en Totaal onder elkaar.
   function renderVergelijkingSplits(tabel) {
-    const v = T.kwartaalPerBedrijf(state.boek, state.jaar, state.filter[tabel]);
+    const kw = state.heelJaar[tabel] ? 0 : state.filter[tabel];
+    const v = T.kwartaalPerBedrijf(state.boek, state.jaar, kw);
     const neg = (n) => (n < 0 ? " negatief" : "");
     const cellen = (r) =>
-      `<td class="r${tabel === "omzet" ? " fk" : ""}" data-label="Omzet">${euro(r.omzet)}</td><td class="r${tabel === "kosten" ? " fk" : ""}" data-label="Kosten">${euro(r.kosten)}</td>` +
-      `<td class="r${neg(r.verschil)}" data-label="Verschil">${euro(r.verschil)}</td><td class="r" data-label="Marge">${pctMarge(r.marge)}</td>`;
+      `<td class="r${tabel === "omzet" ? " fk" : ""}" data-label="Omzet">${bedragCel(r, "omzet")}</td><td class="r${tabel === "kosten" ? " fk" : ""}" data-label="Kosten">${bedragCel(r, "kosten")}</td>` +
+      `<td class="r${neg(r.verschil)}" data-label="Verschil">${verschilCel(r)}</td><td class="r" data-label="Marge">${pctMarge(r.marge)}</td>`;
     const naamCel = (r) => (r.onderneming === "alles" ? "Totaal" : bedrijfBadge({ bedrijf: r.onderneming }));
     const kop = (tekst, actief) => `<tr class="kw-kop${actief ? " actief" : ""}"><th scope="colgroup" colspan="5">${tekst}</th></tr>`;
     const regel = (r, actief) => `<tr class="${actief ? "actief" : ""}${r.onderneming === "alles" ? " rij-totaal" : ""}"><th scope="row">${naamCel(r)}</th>${cellen(r)}</tr>`;
     const rijen = v.groepen.map((g) => kop(g.label, g.actief) + g.rijen.map((r) => regel(r, g.actief)).join("")).join("");
-    const voet = kop("Jaar " + state.jaar) + v.totalen.map((r) => regel(r, false)).join("");
-    const noot = state.filter[tabel] ? `<p class="hint">Beperkt tot Q${state.filter[tabel]} (kwartaalfilter).</p>` : "";
+    const voet = v.gefilterd ? "" : kop("Jaar " + state.jaar) + v.totalen.map((r) => regel(r, false)).join("");
+    const heelJaarKnop = state.filter[tabel]
+      ? `<button class="seg" type="button" data-heeljaar="${tabel}" aria-pressed="${state.heelJaar[tabel]}">${state.heelJaar[tabel] ? "Alleen Q" + state.filter[tabel] : "Toon heel jaar"}</button>` : "";
+    const noot = (v.gefilterd ? `<p class="hint">Alleen Q${kw} (kwartaalfilter van het tabblad).</p>` : "") +
+      `<p class="hint">Bedragen excl. btw; eronder incl. btw. Btw af = af te dragen omzetbtw min voorbelasting; na afdracht blijft het verschil (excl. btw) over.</p>`;
     $("vergelijk-" + tabel).innerHTML =
-      `<div class="vergelijk-kop"><h3>Kwartaalvergelijking ${state.jaar} per onderneming</h3>${periodeKnoppen()}</div>` +
+      `<div class="vergelijk-kop"><h3>Kwartaalvergelijking ${state.jaar} per onderneming</h3>${periodeKnoppen()}${heelJaarKnop}</div>` +
       `<div class="scroll"><table class="compact"><caption class="vh">Omzet, kosten en verschil per kwartaal, uitgesplitst per onderneming</caption>` +
       `<thead><tr><th>Onderneming</th><th class="r">Omzet</th><th class="r">Kosten</th><th class="r">Verschil</th><th class="r">Marge</th></tr></thead>` +
-      `<tbody>${rijen}</tbody><tfoot class="rij-totaal">${voet}</tfoot></table></div>${noot}`;
+      `<tbody>${rijen}</tbody>${voet ? `<tfoot class="rij-totaal">${voet}</tfoot>` : ""}</table></div>${noot}`;
   }
 
   function saldoTekst(saldo) {
@@ -910,6 +921,7 @@
     if (el.dataset.tab) return kiesTab(el.dataset.tab);
     if (el.dataset.filter !== undefined && el.dataset.tabel) {
       state.filter[el.dataset.tabel] = Number(el.dataset.filter);
+      state.heelJaar[el.dataset.tabel] = false;
       renderFilters(); renderLijsten();
       return;
     }
@@ -921,6 +933,14 @@
       return;
     }
     if (el.dataset.reset) { resetZoek(el.dataset.reset); return; }
+    if (el.dataset.heeljaar) {
+      const t = el.dataset.heeljaar;
+      state.heelJaar[t] = !state.heelJaar[t];
+      renderLijsten();
+      const nieuw = document.querySelector(`#vergelijk-${t} [data-heeljaar]`);
+      if (nieuw) nieuw.focus();
+      return;
+    }
     if (el.dataset.splits) {
       state.splits = el.dataset.splits === "aan";
       const kaartId = el.closest(".vergelijk").id;

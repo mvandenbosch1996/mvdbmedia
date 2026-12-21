@@ -136,35 +136,43 @@
     const rijen = [];
     const aangifteKwartalen = [];
     if (modus === "maand") {
-      const om = Array(12).fill(0), ko = Array(12).fill(0);
+      const om = Array(12).fill(0), ko = Array(12).fill(0), omB = Array(12).fill(0), koB = Array(12).fill(0);
       const maandVan = (r) => {
         const j = Number(String(r.datum).slice(0, 4));
         const m = Number(String(r.datum).slice(5, 7));
         return r.voorStart || j !== jaar ? (r.kwartaal - 1) * 3 : m - 1;
       };
-      for (const r of data.omzet || []) om[Math.min(11, Math.max(0, maandVan(r)))] += cent(r.netto);
-      for (const r of data.kosten || []) ko[Math.min(11, Math.max(0, maandVan(r)))] += cent(r.netto);
+      const slot = (r) => Math.min(11, Math.max(0, maandVan(r)));
+      // Btw per regel (eigen omzetbtw en voorbelasting van de bon); verlegde btw heft zichzelf op in het saldo.
+      for (const r of data.omzet || []) { om[slot(r)] += cent(r.netto); omB[slot(r)] += cent(omzetBtw(r)); }
+      for (const r of data.kosten || []) { ko[slot(r)] += cent(r.netto); koB[slot(r)] += cent(r.btw); }
       for (let i = 0; i < 12; i++) {
         if (kwartaalFilter && Math.floor(i / 3) + 1 !== kwartaalFilter) continue;
-        rijen.push({ sleutel: i + 1, label: MAAND_NAMEN[i][0].toUpperCase() + MAAND_NAMEN[i].slice(1), omzetC: om[i], kostenC: ko[i] });
+        rijen.push({ sleutel: i + 1, label: MAAND_NAMEN[i][0].toUpperCase() + MAAND_NAMEN[i].slice(1), omzetC: om[i], kostenC: ko[i], omzetBtwC: omB[i], kostenBtwC: koB[i] });
       }
       // Kwartalen die alleen uit een ingediende aangifte komen hebben geen maanddata.
       for (const k of B.berekenJaar(data).kwartalen) if (k.bron === "aangifte") aangifteKwartalen.push(k.kwartaal);
     } else {
       for (const k of B.berekenJaar(data).kwartalen) {
-        rijen.push({ sleutel: k.kwartaal, label: "Q" + k.kwartaal, omzetC: cent(k.jaarOmzet), kostenC: cent(k.jaarKosten), actief: kwartaalFilter === k.kwartaal });
+        rijen.push({ sleutel: k.kwartaal, label: "Q" + k.kwartaal, omzetC: cent(k.jaarOmzet), kostenC: cent(k.jaarKosten), actief: kwartaalFilter === k.kwartaal,
+          // Uit een ingediende aangifte zonder administratie komt de btw uit de aangifte, anders uit de regels.
+          omzetBtwC: k.bron === "aangifte" ? cent(k.btwOmzet) : cent(k.berekend.btwOmzetEigen),
+          kostenBtwC: k.bron === "aangifte" ? cent(k.voorbelasting) : cent(k.berekend.voorbelastingBon) });
       }
     }
-    let toO = 0, toK = 0;
-    const uit = rijen.map((r) => {
-      toO += r.omzetC; toK += r.kostenC;
-      const v = r.omzetC - r.kostenC;
-      return { sleutel: r.sleutel, label: r.label, actief: !!r.actief, omzet: euro(r.omzetC), kosten: euro(r.kostenC), verschil: euro(v), marge: r.omzetC > 0 ? v / r.omzetC : null };
+    let toO = 0, toK = 0, toOB = 0, toKB = 0;
+    // Alles in centen; incl. btw = excl. + btw. btwSaldo > 0: af te dragen, < 0: terug te vragen.
+    const bedragen = (o, k, oB, kB) => ({
+      omzet: euro(o), kosten: euro(k), verschil: euro(o - k), marge: o > 0 ? (o - k) / o : null,
+      omzetBtw: euro(oB), kostenBtw: euro(kB), omzetIncl: euro(o + oB), kostenIncl: euro(k + kB), btwSaldo: euro(oB - kB),
     });
-    const tv = toO - toK;
+    const uit = rijen.map((r) => {
+      toO += r.omzetC; toK += r.kostenC; toOB += r.omzetBtwC; toKB += r.kostenBtwC;
+      return Object.assign({ sleutel: r.sleutel, label: r.label, actief: !!r.actief }, bedragen(r.omzetC, r.kostenC, r.omzetBtwC, r.kostenBtwC));
+    });
     return {
       modus, rijen: uit, aangifteKwartalen,
-      totaal: { omzet: euro(toO), kosten: euro(toK), verschil: euro(tv), marge: toO > 0 ? tv / toO : null },
+      totaal: bedragen(toO, toK, toOB, toKB),
     };
   }
 
@@ -192,12 +200,14 @@
     }
     const volgorde = B.BEDRIJVEN.concat(["alles"]);
     const naam = (k) => (k === "alles" ? "Totaal" : k);
+    // Bij een gekozen kwartaal (1-4) alleen dat kwartaal; geen jaartotaal.
+    const gefilterd = kwartaalFilter >= 1 && kwartaalFilter <= 4;
     const groepen = per.alles.rijen.map((r, i) => ({
       sleutel: r.sleutel, label: r.label, actief: r.actief,
       rijen: volgorde.map((k) => Object.assign({ onderneming: k, naam: naam(k) }, per[k].rijen[i])),
-    }));
-    const totalen = volgorde.map((k) => Object.assign({ onderneming: k, naam: naam(k) }, per[k].totaal));
-    return { groepen, totalen };
+    })).filter((g) => !gefilterd || g.sleutel === kwartaalFilter);
+    const totalen = gefilterd ? [] : volgorde.map((k) => Object.assign({ onderneming: k, naam: naam(k) }, per[k].totaal));
+    return { groepen, totalen, gefilterd };
   }
 
   // ---------- export ----------

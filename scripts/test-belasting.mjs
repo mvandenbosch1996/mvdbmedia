@@ -354,6 +354,27 @@ gelijk('filter combi: bedrijf + type + zoek', ids('kosten', { bedrijf: 'MVDBmedi
   const kp = T.kwartaalPerBedrijf(tb, 2026, 0);
   gelijk('kwartaalsplitsing: 4 kwartalen x 3 rijen', kp.groepen.length + 'x' + kp.groepen[0].rijen.length, '4x3');
   gelijk('kwartaalsplitsing: totalen = vergelijking totaal', kp.totalen[2].omzet, T.periodeVergelijking(tb, 2026, 'kwartaal', 0).totaal.omzet);
+  const kq3 = T.kwartaalPerBedrijf(tb, 2026, 3);
+  gelijk('kwartaalfilter Q3: alleen dat kwartaal', kq3.groepen.length + ':' + kq3.groepen[0].label, '1:Q3');
+  gelijk('kwartaalfilter Q3: MVDBmedia, Kampr, Totaal', kq3.groepen[0].rijen.map((r) => r.naam).join(','), 'MVDBmedia,Kampr,Totaal');
+  gelijk('kwartaalfilter Q3: geen jaartotaal', kq3.totalen.length + ':' + kq3.gefilterd, '0:true');
+  gelijk('geen kwartaalfilter: 4 kwartalen + jaartotaal', kp.groepen.length + ':' + kp.totalen.length + ':' + kp.gefilterd, '4:3:false');
+  const c = (n) => Math.round(n * 100);
+  for (const g of kp.groepen) for (const r of g.rijen) {
+    gelijk('incl. btw ' + g.label + ' ' + r.naam + ': omzet incl = excl + btw', c(r.omzetIncl), c(r.omzet) + c(r.omzetBtw));
+    gelijk('incl. btw ' + g.label + ' ' + r.naam + ': kosten incl = excl + btw', c(r.kostenIncl), c(r.kosten) + c(r.kostenBtw));
+    gelijk('incl. btw ' + g.label + ' ' + r.naam + ': btw-saldo = omzetbtw - voorbelasting', c(r.btwSaldo), c(r.omzetBtw) - c(r.kostenBtw));
+  }
+  for (const g of kp.groepen) {
+    const [m, k, t] = g.rijen;
+    for (const f of ['omzetBtw', 'kostenBtw', 'omzetIncl', 'kostenIncl', 'btwSaldo']) gelijk('MVDBmedia + Kampr = totaal (' + g.label + ' ' + f + ')', c(m[f]) + c(k[f]), c(t[f]));
+  }
+  // btw-saldo per kwartaal komt overeen met de btw-berekening (Q3 zonder aangifte)
+  gelijk('btw-saldo Q3 totaal = berekenKwartaal(...).saldo', kp.groepen[2].rijen[2].btwSaldo, B.berekenKwartaal(tb, 3).berekend.saldo);
+  gelijk('totaal incl. btw = som kwartalen', c(kp.totalen[2].omzetIncl), kp.groepen.reduce((a, g) => a + c(g.rijen[2].omzetIncl), 0));
+  const vmB = T.periodeVergelijking(tb, 2026, 'maand', 0);
+  gelijk('maand: omzet incl = excl + btw (totaal)', c(vmB.totaal.omzetIncl), c(vmB.totaal.omzet) + c(vmB.totaal.omzetBtw));
+  gelijk('maand: btw-saldo totaal = kwartaal btw-saldo totaal', c(vmB.totaal.btwSaldo), c(T.periodeVergelijking(tb, 2026, 'kwartaal', 0).totaal.btwSaldo));
   const vk = T.periodeVergelijking(tb, 2026, 'kwartaal', 0);
   gelijk('kwartaalvergelijking: 4 rijen', vk.rijen.length, 4);
   gelijk('kwartaal Q3 omzet', vk.rijen[2].omzet, 1550.5);

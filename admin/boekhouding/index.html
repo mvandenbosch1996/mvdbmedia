@@ -220,6 +220,9 @@
     /* Omzet & winst per onderneming + uitsplitsing per kwartaal */
     .winstblok { margin-bottom:28px; border-color:rgba(255,140,0,0.28); background:linear-gradient(165deg,#1b1b1b 0%,#141414 100%); box-shadow:0 1px 0 rgba(255,255,255,0.04) inset, 0 14px 30px -16px rgba(255,140,0,0.22), 0 2px 8px rgba(0,0,0,0.5); }
     @media (max-width:700px) { .mob-weg { display:none; } .vergelijk .badge { padding:2px 5px; font-size:0.55rem; letter-spacing:0; } }
+    .vergelijk .sub { display:block; margin-top:1px; font-size:0.66rem; font-weight:400; color:var(--dim); white-space:nowrap; }
+    .vergelijk .negatief .sub { color:var(--dim); }
+    @media (max-width:700px) { .vergelijk .sub { font-size:0.54rem; } }
     .vergelijk-acties { display:flex; flex-wrap:wrap; gap:8px; }
     .vergelijk th[scope=row] { text-align:left; font-weight:600; }
     .vergelijk tr.rij-totaal th, .vergelijk tr.rij-totaal td { font-weight:700; border-top:1px solid rgba(255,140,0,0.35); }
