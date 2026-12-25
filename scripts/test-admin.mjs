@@ -58,10 +58,10 @@ const post = (id, doel = d, wanneer = nu) => D.betaalposten(doel, wanneer).find(
 gelijk('standaard di t/m vr', d.instellingen.weekdagen, [2, 3, 4, 5]);
 gelijk('standaardtarieven', D.tariefVoor(d, '2026-12'), { vast: 11, flex: 12.5 });
 d.instellingen.startdatum = '2026-11-01';
-const vorm = { opvang: 'Sophie', weekdagen: [2, 3, 4, 5], startdatum: '2026-11-01', tariefVast: '11,00', tariefFlex: '12,50', vanaf: '2026-11', brengtijd: '08:00', haaltijd: '17:30', termijn: 14, ziekBetaald: true };
+const vorm = { opvang: 'Sophie', weekdagen: [2, 3, 4, 5], startdatum: '2026-11-01', tariefVast: '11,00', tariefFlex: '12,50', vanaf: '2026-11', brengtijd: '08:00', haaltijd: '17:30', ziekBetaald: true };
 const inst = (o) => doe('instellingen.opslaan', { instellingen: { ...vorm, ...o } });
 is('instellingen opslaan', inst({}).ok);
-for (const [naam, o] of [['negatief tarief', { tariefVast: -1 }], ['ongeldige weekdag', { weekdagen: [8] }], ['haaltijd vóór brengtijd', { haaltijd: '07:00' }], ['termijn te lang', { termijn: 90 }]]) {
+for (const [naam, o] of [['negatief tarief', { tariefVast: -1 }], ['ongeldige weekdag', { weekdagen: [8] }], ['haaltijd vóór brengtijd', { haaltijd: '07:00' }]]) {
   is(`${naam} geweigerd`, !inst(o).ok);
 }
 
@@ -77,21 +77,27 @@ gelijk('flexdag telt tegen flextarief', D.dagStatus(d, '2026-12-22').telt, 'flex
 doe('dag.zet', { datum: '2026-12-22', status: 'vervallen' });
 is('terug naar standaard ruimt uitzondering op', !('2026-12-22' in d.uitzonderingen));
 
-// klikvolgorde
-const volgende = (datum) => D.maandOverzicht(d, datum.slice(0, 7)).dagen.find((x) => x.datum === datum);
-const reeks = (datum) => Array.from({ length: 3 }, () => { doe('dag.zet', { datum, status: volgende(datum).volgende }); return volgende(datum).soort; });
-gelijk('vaste dag: flex, vervallen, vast', reeks('2026-12-01'), ['flex', 'vervallen', 'vast']);
-gelijk('vrije dag: flex, vast, vrij', reeks('2026-12-07'), ['flex', 'vast', 'vrij']);
-is('geen uitzonderingen achtergebleven', !Object.keys(d.uitzonderingen).length);
+// meerdere dagen in één keer
+is('selectie flexibel boeken', doe('dagen.zet', { datums: ['2026-12-21', '2026-12-22'], status: 'flex' }).ok);
+gelijk('twee flexdagen', ['2026-12-21', '2026-12-22'].map((x) => D.dagStatus(d, x).telt), ['flex', 'flex']);
+doe('dagen.zet', { datums: ['2026-12-21', '2026-12-22'], status: 'standaard' });
+is('standaard herstelt', !Object.keys(d.uitzonderingen).length);
+gelijk('vast slaat vakantiedagen over', (doe('dagen.zet', { datums: ['2026-12-18', '2026-12-22'], status: 'vast' }), D.dagStatus(d, '2026-12-22').soort), 'vervallen');
+gelijk('alleen vakantiedagen als vast geweigerd', doe('dagen.zet', { datums: ['2026-12-22'], status: 'vast' }).status, 400);
+gelijk('te grote selectie geweigerd', doe('dagen.zet', { datums: Array(63).fill('2026-12-01'), status: 'flex' }).status, 400);
 
 // posten: vast per kwartaal vooruit, flex per maand achteraf
 gelijk('Q4 vaste dagen: nov + dec zonder kerstvakantie', [post('V:2026-Q4').dagen, post('V:2026-Q4').bedrag], [28, 308]);
 gelijk('Q4 te laat na betaaltermijn', post('V:2026-Q4').status, 'te_laat');
-gelijk('Q1 staat vooruit open', [post('V:2027-Q1').status, post('V:2027-Q1').vervaldatum], ['open', '2027-01-15']);
+gelijk('Q1 vooruit open, vóór 1 januari', [post('V:2027-Q1').status, post('V:2027-Q1').later, post('V:2027-Q1').vervaldatum], ['open', false, '2027-01-01']);
+gelijk('Q1 is op 1 januari te laat', post('V:2027-Q1', d, new Date('2027-01-01T12:00:00Z')).status, 'te_laat');
+gelijk('latere kwartalen zichtbaar maar niet openstaand', [post('V:2027-Q2').later, post('V:2027-Q3').later, post('V:2027-Q4')], [true, true, undefined]);
+gelijk('vervallen vakantiedagen geteld', D.kwartaalTelling(d, '2026-Q4').vervallen, 7);
 doe('dag.zet', { datum: '2026-11-02', status: 'flex' });
 doe('dag.zet', { datum: '2026-12-07', status: 'flex' });
-gelijk('flex november achteraf', [post('F:2026-11').bedrag, post('F:2026-11').vervaldatum], [12.5, '2026-12-15']);
-is('lopende maand nog geen flexpost', !post('F:2026-12'));
+gelijk('flex november achteraf', [post('F:2026-11').bedrag, post('F:2026-11').vervaldatum], [12.5, '2026-12-07']);
+gelijk('lopende maand: zichtbaar, nog niet te betalen', [post('F:2026-12').later, post('F:2026-12').status], [true, 'open']);
+gelijk('lopende maand niet af te rekenen', doe('betaling.zet', { post: 'F:2026-12', betaald: true }).status, 400);
 
 // ziek/afwezig
 is('ziek melden', doe('dag.ziek', { datum: '2026-11-03', ziek: true }).ok);

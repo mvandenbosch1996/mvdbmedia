@@ -49,7 +49,7 @@
     const p = o.eerstvolgende;
     if (!p) return { waarde: euro(0), klasse: "groen", sub: "Alles betaald" };
     const naam = p.type === "vast" ? `vast ${p.periode.slice(5)} ${p.periode.slice(0, 4)}` : `flexibel ${datumNl(p.periode + "-01", { month: "long" })}`;
-    const wanneer = p.status === "te_laat" ? "te laat sinds" : "uiterlijk";
+    const wanneer = p.status === "te_laat" ? "te laat sinds" : p.type === "vast" ? "vóór" : "uiterlijk";
     return { waarde: euro(o.bedrag), klasse: p.status === "te_laat" ? "rood" : "accent", sub: `Eerstvolgende: ${euro(p.bedrag)} ${naam}, ${wanneer} ${datumNl(p.vervaldatum)}` };
   }
 

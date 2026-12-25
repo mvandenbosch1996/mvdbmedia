@@ -1,0 +1,92 @@
+/* Dagopvang: indeling naar de Marnehof-opzet, in de donkere huisstijl met oranje accenten. */
+.opvang { max-width:980px; }
+.opvang h2 { font-size:1.6rem; }
+.paneel { display:flex; flex-direction:column; gap:20px; }
+.paneel section:not(.kaart) { display:flex; flex-direction:column; gap:12px; }
+.kolommen { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; align-items:start; }
+.kolommen.breed { grid-template-columns:minmax(0,3fr) minmax(0,2fr); }
+.opvang .kaart { border-radius:20px; padding:22px; }
+
+.tabs { display:flex; gap:6px; overflow-x:auto; padding:6px; border-radius:18px; background:var(--elev); border:1px solid var(--border); scrollbar-width:none; }
+.tabs button, .schakel button { border:0; background:transparent; color:var(--muted); font:600 0.92rem var(--font-body); border-radius:13px; padding:11px 18px; cursor:pointer; white-space:nowrap; transition:transform 0.15s var(--ease); }
+.tabs button:hover, .schakel button:hover { color:var(--text); }
+.tabs button:active, .schakel button:active { transform:translateY(1px); }
+.tabs button:focus-visible { outline-offset:-2px; }
+.tabs button[aria-selected=true], .schakel button[aria-pressed=true] { background:var(--float); color:var(--orange); box-shadow:0 4px 14px rgba(0,0,0,0.45), 0 0 0 1px rgba(255,140,0,0.3) inset; }
+
+.hallo h2 { font-size:2.6rem; }
+.hallo p, .voor, .uitleg { color:var(--muted); font-size:0.92rem; }
+.betaalwijze { background:rgba(255,140,0,0.1); border:1px solid rgba(255,140,0,0.28); border-radius:18px; padding:18px 20px; font-size:0.95rem; color:#ffd9a8; }
+.betaalwijze strong { color:var(--orange); }
+.pil, .pillen li { display:inline-block; border-radius:999px; padding:7px 16px; font-weight:600; font-size:0.85rem; background:rgba(255,140,0,0.14); color:var(--orange); white-space:nowrap; }
+.pillen { list-style:none; display:flex; flex-wrap:wrap; gap:9px; }
+
+.regels { display:flex; flex-direction:column; }
+.regels div { display:flex; justify-content:space-between; gap:14px; padding:11px 0; border-bottom:1px dashed var(--border-light); }
+.regels dd { font-weight:700; text-align:right; font-variant-numeric:tabular-nums; }
+
+.maandkop { display:flex; align-items:center; justify-content:space-between; gap:10px; text-align:center; }
+.pijl { width:52px; height:52px; flex:none; border-radius:14px; border:1px solid var(--border-light); background:var(--elev); color:var(--text); font-size:1.2rem; cursor:pointer; transition:transform 0.15s var(--ease); }
+.pijl:hover { border-color:var(--orange); }
+.pijl:active { transform:translateY(1px); }
+.schakel { display:grid; grid-template-columns:1fr 1fr; gap:5px; padding:5px; border-radius:16px; background:var(--bg); border:1px solid var(--border); }
+.schakel button { padding:11px 6px; }
+
+.opvang .kalender-kop, .opvang .kalender { gap:5px; }
+.opvang .dag { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; min-width:0; min-height:62px; padding:3px 2px; border-radius:11px; font-family:var(--font-body); font-weight:700; font-size:0.95rem; letter-spacing:0; }
+.dag small { display:block; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:0.6rem; line-height:1.5; border-radius:999px; padding:0 4px; }
+.opvang .dag.s-vast { background:rgba(255,140,0,0.2); border:1px solid rgba(255,140,0,0.55); color:var(--text); }
+.dag.s-vast small { background:var(--orange); color:#000; }
+.opvang .dag.s-flex { background:rgba(255,140,0,0.06); border:2px dashed var(--orange); color:var(--orange); }
+.dag.s-flex small { border:1px solid var(--orange); }
+.opvang .dag.s-vakantie, .stip.s-vakantie { background:repeating-linear-gradient(135deg, rgba(232,190,90,0.26) 0 5px, rgba(232,190,90,0.08) 5px 10px); border:1px solid rgba(232,190,90,0.6); color:#f0d28a; }
+.dag.s-vakantie small { background:#e8be5a; color:#000; }
+.opvang .dag.s-weg { color:var(--muted); border-style:dashed; border-color:var(--border-light); }
+.dag.s-weg small { background:var(--border-light); color:var(--text); }
+.opvang .dag.s-dicht, .stip.s-dicht { background:repeating-linear-gradient(135deg, #1d1d1d 0 4px, #141414 4px 8px); color:var(--dim); }
+.opvang .dag.ziek { background:rgba(255,107,107,0.14); border:1px solid var(--rood); color:var(--rood); }
+.dag.ziek small { background:var(--rood); color:#000; }
+/* Voorbije dagen rustiger, met behoud van leesbaarheid. */
+.opvang .dag.voorbij { filter:saturate(0.45) brightness(0.82); }
+.opvang .dag.vandaag { box-shadow:0 0 0 2px var(--text); }
+.opvang .dag[aria-pressed=true] { background:var(--text); border-color:var(--text); color:#000; filter:none; }
+.dag[aria-pressed=true] small { background:#000; color:var(--text); border-color:#000; }
+.legenda li.heel { flex:1 0 100%; }
+.legenda { font-size:0.85rem; }
+.stip { width:22px; height:22px; border-radius:7px; flex:none; }
+.stip.s-gekozen { background:var(--text); }
+.stip.s-vast { background:rgba(255,140,0,0.4); border:1px solid var(--orange); }
+.stip.s-flex { background:rgba(255,140,0,0.06); border:2px dashed var(--orange); }
+
+#samenvatting { display:flex; flex-direction:column; gap:12px; }
+#samenvatting .btn { padding:11px 14px; }
+
+.groot { align-self:flex-start; padding:13px 20px; border-radius:12px; font-size:0.9rem; white-space:normal; }
+.nu { display:flex; flex-direction:column; align-items:flex-start; gap:10px; border-radius:22px; padding:24px; border:1px solid rgba(255,140,0,0.4);
+      background:radial-gradient(320px 200px at 100% 0, rgba(255,140,0,0.3), transparent 70%), linear-gradient(160deg,#2b1d0c,#181410);
+      box-shadow:0 18px 36px -20px rgba(255,140,0,0.45), 0 2px 8px rgba(0,0,0,0.5); }
+.opvang .nu h3 { font-size:1.05rem; }
+.nu .bedrag { font-family:var(--font-display); font-size:2.8rem; line-height:1.1; letter-spacing:0.02em; }
+.nu .envelop { background:rgba(255,255,255,0.06); border-radius:14px; padding:14px 16px; font-size:0.86rem; }
+.nu .pil { background:rgba(255,255,255,0.1); color:var(--text); }
+
+.post { background:linear-gradient(165deg,#1b1b1b,#141414); border:1px solid var(--border); border-radius:20px; padding:8px 20px 18px; display:flex; flex-direction:column; gap:12px; }
+.post dl div { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,3fr); gap:12px; align-items:center; padding:11px 0; border-bottom:1px dashed var(--border-light); }
+.post dt { font-size:0.68rem; font-weight:700; letter-spacing:0.09em; text-transform:uppercase; color:var(--muted); }
+.post dd { overflow-wrap:anywhere; }
+.post dd .pil { padding:4px 14px; }
+.pil.groen { background:rgba(95,208,138,0.16); }
+.pil.rood { background:rgba(255,107,107,0.16); }
+
+dialog { margin:auto; width:min(420px, calc(100vw - 32px)); max-height:calc(100dvh - 32px); background:var(--card); color:var(--text); border:1px solid rgba(255,140,0,0.35); border-radius:20px; padding:22px; }
+dialog::backdrop { background:rgba(0,0,0,0.7); }
+dialog form { display:flex; flex-direction:column; gap:12px; }
+
+@media (max-width:800px) { .kolommen, .kolommen.breed { grid-template-columns:minmax(0,1fr); } }
+@media (max-width:700px) {
+  .opvang .kaart { padding:16px; }
+  .tabs button { padding:10px 13px; font-size:0.84rem; }
+  .opvang .kalender-kop, .opvang .kalender { gap:3px; }
+  .opvang .dag { min-height:56px; border-radius:9px; }
+  .dag small { font-size:0.55rem; padding:0 2px; }
+}

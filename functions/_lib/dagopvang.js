@@ -11,7 +11,7 @@ const STANDAARD_TARIEF = { vast: 11, flex: 12.5 };
 
 const standaardInstellingen = (nu) => ({
   opvang: "Sophie", weekdagen: [2, 3, 4, 5], startdatum: `${vandaag(nu).slice(0, 7)}-01`, tarieven: [],
-  brengtijd: "08:00", haaltijd: "17:30", termijn: 14, ziekBetaald: true,
+  brengtijd: "08:00", haaltijd: "17:30", ziekBetaald: true,
 });
 
 export function leegDagopvang(nu = new Date()) {
@@ -68,18 +68,6 @@ export const isOpvangdag = (data, iso) => {
   return (s.soort === "vast" || s.soort === "flex") && !s.ziek;
 };
 
-// Volgorde bij klikken. Vaste contractdag: vast > flexibel > vervallen. Vrije dag: vrij > flexibel > vast.
-function volgendeStatus(data, iso) {
-  const { soort } = dagStatus(data, iso);
-  const periode = periodeVoor(data, iso);
-  if (contractDag(data, iso)) {
-    if (periode) return soort === "flex" ? "vervallen" : "flex";
-    return { vast: "flex", flex: "vervallen" }[soort] || "vast";
-  }
-  if (periode) return soort === "flex" ? "vrij" : "flex";
-  return { vrij: "flex", flex: "vast" }[soort] || "vrij";
-}
-
 const maandDagen = (maand) => {
   const [j, m] = maand.split("-").map(Number);
   const aantal = new Date(Date.UTC(j, m, 0)).getUTCDate();
@@ -95,7 +83,7 @@ const kwartaalMaanden = (kw) => [0, 1, 2].map((i) => `${kw.slice(0, 4)}-${String
 export function maandOverzicht(data, maand) {
   const dagen = maandDagen(maand).map((datum) => {
     const { telt, ...s } = dagStatus(data, datum);
-    return { datum, weekdag: weekdag(datum), ...s, volgende: volgendeStatus(data, datum) };
+    return { datum, weekdag: weekdag(datum), ...s };
   });
   return { maand, dagen };
 }
@@ -106,55 +94,74 @@ function telMaand(data, maand, soort) {
   return { dagen, cent: dagen * Math.round(tariefVoor(data, maand)[soort] * 100) };
 }
 
+// Vaste dagen van een kwartaal: aantal, bedrag, vervallen door vakantie en het dagtarief (null als dat wisselt).
+export function kwartaalTelling(data, kw, maanden = kwartaalMaanden(kw)) {
+  let dagen = 0, cent = 0, vervallen = 0;
+  const tarieven = new Set();
+  for (const m of maanden) {
+    const t = telMaand(data, m, "vast");
+    dagen += t.dagen;
+    cent += t.cent;
+    if (t.dagen) tarieven.add(tariefVoor(data, m).vast);
+    vervallen += maandDagen(m).filter((d) => contractDag(data, d) && periodeVoor(data, d)).length;
+  }
+  return { periode: kw, dagen, bedrag: cent / 100, vervallen, tarief: tarieven.size === 1 ? [...tarieven][0] : null };
+}
+
 // Alle betaalposten: de enige bron voor bedragen op de dagopvangpagina en het dashboard.
+// Vast: vooruit, vóór de start van het kwartaal. Flexibel: achteraf, uiterlijk de 7e van de volgende maand.
+// later = nog niet aan de beurt: wel zichtbaar, niet meegeteld in "openstaand".
 export function betaalposten(data, nu = new Date()) {
   const dag = vandaag(nu);
-  const { startdatum, termijn } = data.instellingen;
-  const startMaand = [startdatum, ...Object.keys(data.uitzonderingen)].sort()[0].slice(0, 7);
+  const { startdatum } = data.instellingen;
+  const uitzonderingen = Object.keys(data.uitzonderingen).sort();
+  const startMaand = [startdatum, ...uitzonderingen].sort()[0].slice(0, 7);
   const oudBetaald = (m) => Object.hasOwn(data.betalingen, m);
   const posten = [];
 
-  const voegToe = (id, type, periode, maanden, vervaldatum) => {
+  const voegToe = (id, type, periode, telling, vervaldatum, later) => {
     const betaling = data.betalingen[id] || null;
-    let dagen = 0, cent = 0;
-    for (const m of maanden.filter((x) => !oudBetaald(x))) {
-      const t = telMaand(data, m, type);
-      dagen += t.dagen;
-      cent += t.cent;
-    }
-    if (!dagen && !betaling) return;
-    const status = betaling ? "betaald" : dag > vervaldatum ? "te_laat" : "open";
+    if (!telling.dagen && !betaling) return;
+    const teLaat = type === "vast" ? dag >= vervaldatum : dag > vervaldatum;
     posten.push({
-      id, type, periode, vervaldatum, status, betaling,
-      dagen: betaling ? betaling.dagen : dagen,
-      bedrag: betaling ? betaling.bedrag : cent / 100,
-      planning: cent / 100, // wijkt af van bedrag als de kalender na betaling is aangepast
+      id, type, periode, vervaldatum, betaling,
+      status: betaling ? "betaald" : teLaat ? "te_laat" : "open",
+      later: !betaling && later,
+      dagen: betaling ? betaling.dagen : telling.dagen,
+      bedrag: betaling ? betaling.bedrag : telling.bedrag,
+      planning: telling.bedrag, // wijkt af van bedrag als de kalender na betaling is aangepast
+      vervallen: telling.vervallen || 0,
+      tarief: telling.tarief ?? null,
     });
   };
 
-  // Vast, vooruit: een kwartaal verschijnt zodra het binnen de betaaltermijn begint.
-  const laatsteKwartaal = kwartaalVan(plusDagen(dag, Math.max(termijn, 14)).slice(0, 7));
+  // Vast: t/m drie kwartalen vooruit; te betalen vanaf twee weken voor de start.
+  const laatsteKwartaal = kwartaalVan(plusMaanden(dag.slice(0, 7), 9));
   for (let i = 0, m = startMaand; i < 60; i++, m = plusMaanden(m, 3)) {
     const kw = kwartaalVan(m);
     if (kw > laatsteKwartaal) break;
     const maanden = kwartaalMaanden(kw);
     const begin = [`${maanden[0]}-01`, startdatum].sort()[1];
-    voegToe(`V:${kw}`, "vast", kw, maanden, plusDagen(begin, termijn));
+    const telling = kwartaalTelling(data, kw, maanden.filter((x) => !oudBetaald(x)));
+    voegToe(`V:${kw}`, "vast", kw, telling, begin, plusDagen(begin, -14) > dag);
   }
-  // Flexibel, achteraf: alleen afgelopen maanden.
-  for (let i = 0, m = startMaand; i < 180 && m < dag.slice(0, 7); i++, m = plusMaanden(m, 1)) {
-    voegToe(`F:${m}`, "flex", m, [m], plusDagen(`${plusMaanden(m, 1)}-01`, termijn));
+  // Flexibel: per maand met boekingen.
+  const eindMaand = [dag, ...uitzonderingen].sort().at(-1).slice(0, 7);
+  for (let i = 0, m = startMaand; i < 180 && m <= eindMaand; i++, m = plusMaanden(m, 1)) {
+    const t = oudBetaald(m) ? { dagen: 0, cent: 0 } : telMaand(data, m, "flex");
+    const telling = { dagen: t.dagen, bedrag: t.cent / 100, tarief: tariefVoor(data, m).flex };
+    voegToe(`F:${m}`, "flex", m, telling, `${plusMaanden(m, 1)}-07`, m >= dag.slice(0, 7));
   }
   // Betalingen uit de oude maandregistratie.
   for (const [id, b] of Object.entries(data.betalingen)) {
     if (!geldigeMaand(id)) continue;
-    posten.push({ id, type: "maand", periode: id, vervaldatum: b.datum, status: "betaald", betaling: b, dagen: b.dagen, bedrag: b.bedrag, planning: b.bedrag });
+    posten.push({ id, type: "maand", periode: id, vervaldatum: b.datum, status: "betaald", later: false, betaling: b, dagen: b.dagen, bedrag: b.bedrag, planning: b.bedrag, vervallen: 0, tarief: null });
   }
   return posten.sort((a, b) => a.vervaldatum.localeCompare(b.vervaldatum) || a.id.localeCompare(b.id));
 }
 
 export function openstaand(posten) {
-  const open = posten.filter((p) => p.status !== "betaald");
+  const open = posten.filter((p) => p.status !== "betaald" && !p.later);
   return { bedrag: open.reduce((s, p) => s + Math.round(p.bedrag * 100), 0) / 100, aantal: open.length, eerstvolgende: open[0] || null };
 }
 
@@ -178,6 +185,7 @@ export function overzicht(data, maand, nu = new Date()) {
     maand: { ...maandOverzicht(data, m), flexDagen: flex.dagen, flexBedrag: flex.cent / 100 },
     komend: komendeDagen(data, nu),
     periodes: data.periodes,
+    contract: kwartaalTelling(data, kwartaalVan(vandaag(nu).slice(0, 7))),
     posten,
     openstaand: openstaand(posten),
   };
@@ -216,8 +224,6 @@ function instellingenOpslaan(data, i, nu) {
   const opvang = tekst(i.opvang, 60);
   if (!opvang) return fout("Naam van de opvang ontbreekt.");
   if (!geldigeTijd(i.brengtijd) || !geldigeTijd(i.haaltijd) || i.haaltijd <= i.brengtijd) return fout("Haaltijd moet na de brengtijd liggen.");
-  const termijn = Number(i.termijn);
-  if (!Number.isInteger(termijn) || termijn < 0 || termijn > 60) return fout("Betaaltermijn moet 0 t/m 60 dagen zijn.");
   const vast = parseBedrag(i.tariefVast), flex = parseBedrag(i.tariefFlex);
   if ([vast, flex].some((t) => t === null || Number.isNaN(t) || t < 0 || t > 1000)) return fout("Ongeldig dagtarief.");
   if (!geldigeMaand(i.vanaf)) return fout("Ongeldige ingangsmaand.");
@@ -236,13 +242,28 @@ function instellingenOpslaan(data, i, nu) {
   }
   data.instellingen = {
     opvang, weekdagen, startdatum: i.startdatum, tarieven,
-    brengtijd: i.brengtijd, haaltijd: i.haaltijd, termijn, ziekBetaald: i.ziekBetaald === true,
+    brengtijd: i.brengtijd, haaltijd: i.haaltijd, ziekBetaald: i.ziekBetaald === true,
   };
   return { ok: true, data };
 }
 
 export function pasDagopvangToe(data, actie, body, nu = new Date()) {
   switch (actie) {
+    case "dagen.zet": {
+      const { datums, status } = body;
+      if (!Array.isArray(datums) || !datums.length || datums.length > 62 || !datums.every(geldigeDatum)) return fout("Ongeldige selectie.");
+      if (!["vast", "flex", "vervallen", "standaard"].includes(status)) return fout("Ongeldige status.");
+      let gezet = 0;
+      for (const datum of datums) {
+        if (status === "standaard") { delete data.uitzonderingen[datum]; gezet++; continue; }
+        if (status === "vast" && periodeVoor(data, datum)) continue; // vakantie: alleen flexibel
+        const res = pasDagopvangToe(data, "dag.zet", { datum, status }, nu);
+        if (!res.ok) return res;
+        gezet++;
+      }
+      if (!gezet) return fout("In deze periode kan alleen flexibel geboekt worden.");
+      break;
+    }
     case "dag.zet": {
       const { datum, status } = body;
       if (!geldigeDatum(datum) || !["vast", "flex", "vervallen", "vrij"].includes(status)) return fout("Ongeldige dag.");
@@ -304,6 +325,7 @@ export function pasDagopvangToe(data, actie, body, nu = new Date()) {
       if (!post) return fout("Betaalpost niet gevonden.", 404);
       if (!body.betaald) { delete data.betalingen[post.id]; break; }
       if (post.betaling) return fout("Deze post is al betaald.");
+      if (post.type === "flex" && post.later) return fout("Flexibele dagen betaal je na afloop van de maand.");
       const datum = body.datum || vandaag(nu);
       if (!geldigeDatum(datum) || datum > vandaag(nu) || datum < "2020-01-01") return fout("Ongeldige betaaldatum.");
       const methode = tekst(body.methode, 20);

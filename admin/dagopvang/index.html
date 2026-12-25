@@ -9,6 +9,7 @@
   <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/fonts/fonts.css">
   <link rel="stylesheet" href="/admin/css/admin.css">
+  <link rel="stylesheet" href="/admin/css/dagopvang.css">
 </head>
 <body>
   <a class="skip" href="#main">Naar de inhoud</a>
@@ -27,56 +28,89 @@
     </div>
   </header>
 
-  <main class="wrap" id="main">
+  <main class="wrap opvang" id="main">
     <h1 class="vh">Dagopvang van Ziggy</h1>
+    <div class="tabs" role="tablist" aria-label="Onderdelen van dagopvang">
+      <button type="button" role="tab" id="tab-overzicht" aria-controls="paneel-overzicht" aria-selected="true" tabindex="0" data-tab="overzicht">Overzicht</button>
+      <button type="button" role="tab" id="tab-kalender" aria-controls="paneel-kalender" aria-selected="false" tabindex="-1" data-tab="kalender">Kalender &amp; boeken</button>
+      <button type="button" role="tab" id="tab-betalen" aria-controls="paneel-betalen" aria-selected="false" tabindex="-1" data-tab="betalen">Betalen</button>
+      <button type="button" role="tab" id="tab-profiel" aria-controls="paneel-profiel" aria-selected="false" tabindex="-1" data-tab="profiel">Profiel</button>
+    </div>
 
-    <div class="twee breed-links">
-      <section class="kaart" aria-labelledby="maand-titel">
-        <div class="kaart-kop">
-          <button class="btn btn-ghost btn-klein" type="button" id="vorige" aria-label="Vorige maand">&larr;</button>
-          <h2 id="maand-titel" aria-live="polite">Maand</h2>
-          <button class="btn btn-ghost btn-klein" type="button" id="volgende" aria-label="Volgende maand">&rarr;</button>
-        </div>
-        <div class="kalender-kop" aria-hidden="true"><span>Ma</span><span>Di</span><span>Wo</span><span>Do</span><span>Vr</span><span>Za</span><span>Zo</span></div>
-        <div class="kalender" id="kalender" role="group" aria-label="Opvangkalender, klik op een dag om de status te wisselen"></div>
-        <ul class="legenda" aria-label="Legenda">
-          <li><span class="stip s-vast" aria-hidden="true"></span>Vast</li>
-          <li><span class="stip s-flex" aria-hidden="true"></span>Flexibel</li>
-          <li><span class="stip s-vervallen" aria-hidden="true"></span>Vakantie / vervallen</li>
-          <li><span class="stip s-vrij" aria-hidden="true"></span>Gesloten / beschikbaar</li>
-        </ul>
-        <p class="hint">Klik om te wisselen. Vaste dag: vast, flexibel, vervallen. Vrije dag: vrij, flexibel, vast.</p>
-        <p class="hint" id="flex-loopt"></p>
+    <div class="paneel" role="tabpanel" id="paneel-overzicht" aria-labelledby="tab-overzicht">
+      <header class="hallo"><h2>Hallo Michael</h2><p>Je vaste dagen, betalingen en geplande opvangdagen in één overzicht.</p></header>
+      <p class="betaalwijze"><strong>Betaalwijze:</strong> alles contant, in de enveloppe aan het naamkaartje van de hond bij de kooi. Vaste dagen: per kwartaal vooruit. Flexibele dagen: achteraf, uiterlijk in de eerste week (dag 1 t/m 7) van de volgende maand.</p>
+      <div class="kolommen">
+        <section class="kaart" aria-labelledby="contract-titel">
+          <div class="kaart-kop">
+            <div><h2 id="contract-titel">Mijn contract</h2><p class="voor">Voor Ziggy</p></div>
+            <span class="pil" id="contract-tarief"></span>
+          </div>
+          <p class="voor">Actieve vaste dagen</p>
+          <ul class="pillen" id="contract-dagen"></ul>
+          <dl class="regels" id="contract-regels"></dl>
+          <p class="hint" id="contract-vakantie"></p>
+        </section>
+        <section class="kaart" aria-labelledby="komend-titel">
+          <h2 id="komend-titel">Aankomende dagen</h2>
+          <div id="komend"></div>
+          <button class="btn btn-ghost" type="button" id="meer" aria-expanded="false" aria-controls="komend" hidden>Toon meer</button>
+        </section>
+      </div>
+    </div>
+
+    <div class="paneel" role="tabpanel" id="paneel-kalender" aria-labelledby="tab-kalender" hidden>
+      <div class="kolommen breed">
+        <section class="kaart" aria-labelledby="maand-titel">
+          <div class="maandkop">
+            <button class="pijl" type="button" id="vorige" aria-label="Vorige maand">&larr;</button>
+            <h2 id="maand-titel" aria-live="polite">Maand</h2>
+            <button class="pijl" type="button" id="volgende" aria-label="Volgende maand">&rarr;</button>
+          </div>
+          <div class="schakel" role="group" aria-label="Manier van selecteren">
+            <button type="button" data-modus="aaneen" aria-pressed="true">Aaneengesloten</button>
+            <button type="button" data-modus="los" aria-pressed="false">Losse dagen</button>
+          </div>
+          <p class="uitleg" id="modus-uitleg"></p>
+          <div class="kalender-kop" aria-hidden="true"><span>Ma</span><span>Di</span><span>Wo</span><span>Do</span><span>Vr</span><span>Za</span><span>Zo</span></div>
+          <div class="kalender" id="kalender" role="group" aria-label="Opvangkalender, selecteer een of meer dagen"></div>
+          <ul class="legenda" aria-label="Legenda">
+            <li class="heel"><span class="stip s-vakantie" aria-hidden="true"></span>Vakantie — alleen flexibel boekbaar</li>
+            <li class="heel"><span class="stip s-vast" aria-hidden="true"></span><span id="leg-vast">Vaste dag</span></li>
+            <li class="heel"><span class="stip s-flex" aria-hidden="true"></span><span id="leg-flex">Flexibele boeking</span></li>
+            <li><span class="stip s-gekozen" aria-hidden="true"></span>Geselecteerd</li>
+            <li><span class="stip" aria-hidden="true"></span>Beschikbaar</li>
+            <li><span class="stip s-dicht" aria-hidden="true"></span>Gesloten</li>
+          </ul>
+        </section>
+        <section class="kaart" aria-labelledby="sam-titel">
+          <h2 id="sam-titel">Samenvatting</h2>
+          <div id="samenvatting" aria-live="polite"></div>
+        </section>
+      </div>
+    </div>
+
+    <div class="paneel" role="tabpanel" id="paneel-betalen" aria-labelledby="tab-betalen" hidden>
+      <p class="betaalwijze"><strong>Betaalwijze:</strong> alles contant, in de enveloppe aan het naamkaartje van de hond bij de kooi. Vaste dagen: per kwartaal vooruit. Flexibele dagen: achteraf, uiterlijk in de eerste week (dag 1 t/m 7) van de volgende maand.</p>
+      <div class="kaart-kop"><h2>Nu te betalen</h2><p class="totaal" id="totaal" aria-live="polite"></p></div>
+      <div class="kolommen" id="nu-betalen"></div>
+      <button class="btn btn-ghost groot" type="button" id="alle" hidden></button>
+      <section aria-labelledby="vast-titel">
+        <h2 id="vast-titel" tabindex="-1">Vaste dagen — per kwartaal</h2>
+        <p class="uitleg">Vooruitbetaling. Bedrag = aantal vaste dagen in het kwartaal (zonder vakanties) × aantal honden × dagtarief.</p>
+        <div class="kolommen" id="posten-vast"></div>
       </section>
-
-      <section class="kaart" aria-labelledby="komend-titel">
-        <h2 id="komend-titel">Aankomende dagen</h2>
-        <div id="komend"></div>
-        <button class="btn btn-ghost" type="button" id="meer" aria-expanded="false" aria-controls="komend" hidden>Toon meer</button>
+      <section aria-labelledby="flex-titel">
+        <h2 id="flex-titel">Flexibele dagen — per maand</h2>
+        <p class="uitleg">Achteraf betalen: uiterlijk in de eerste week (dag 1 t/m 7) van de volgende maand.</p>
+        <div class="kolommen" id="posten-flex"></div>
       </section>
     </div>
 
-    <section class="kaart" aria-labelledby="betaal-titel">
-      <div class="kaart-kop"><h2 id="betaal-titel">Betalingen</h2><p class="totaal" id="totaal" aria-live="polite"></p></div>
-      <form class="subkaart" id="form-betaling" hidden autocomplete="off" aria-labelledby="betaling-kop">
-        <h3 id="betaling-kop">Markeer als betaald</h3>
-        <div class="rij">
-          <div class="veld"><label for="bt-datum">Betaaldatum</label><input type="date" id="bt-datum" required></div>
-          <div class="veld"><label for="bt-methode">Methode (optioneel)</label><select id="bt-methode"><option value="">—</option><option>Overboeking</option><option>Tikkie</option><option>Contant</option><option>Incasso</option><option>Anders</option></select></div>
-          <div class="veld"><label for="bt-notitie">Notitie (optioneel)</label><input type="text" id="bt-notitie" maxlength="200"></div>
-        </div>
-        <div class="acties"><button class="btn btn-oranje" type="submit">Opslaan als betaald</button><button class="btn btn-ghost" type="button" id="bt-annuleer">Annuleren</button></div>
-      </form>
-      <table class="stapel">
-        <thead><tr><th scope="col">Post</th><th scope="col">Vervaldatum</th><th scope="col" class="r">Bedrag</th><th scope="col">Status</th><th scope="col"><span class="vh">Actie</span></th></tr></thead>
-        <tbody id="posten"></tbody>
-      </table>
-      <p class="hint">Vaste dagen betaal je per kwartaal vooruit, flexibele dagen per maand achteraf. Vakanties en feestdagen zijn al afgetrokken.</p>
-    </section>
-
-    <div class="twee">
-      <form class="kaart" id="form-instellingen" autocomplete="off" aria-labelledby="inst-titel">
-        <h2 id="inst-titel">Contract en tarieven</h2>
+    <div class="paneel" role="tabpanel" id="paneel-profiel" aria-labelledby="tab-profiel" hidden>
+      <div class="kolommen">
+        <form class="kaart" id="form-instellingen" autocomplete="off" aria-labelledby="inst-titel">
+          <h2 id="inst-titel">Contract en tarieven</h2>
         <fieldset class="weekdagen"><legend>Vaste dagen</legend>
         <label class="vink"><input type="checkbox" name="weekdag" value="1"> Ma</label>
         <label class="vink"><input type="checkbox" name="weekdag" value="2"> Di</label>
@@ -94,7 +128,6 @@
         <div class="rij">
           <div class="veld"><label for="in-breng">Brengtijd</label><input type="time" id="in-breng" required></div>
           <div class="veld"><label for="in-haal">Haaltijd</label><input type="time" id="in-haal" required></div>
-          <div class="veld"><label for="in-termijn">Betaaltermijn (dagen)</label><input type="number" id="in-termijn" min="0" max="60" step="1" inputmode="numeric" required></div>
         </div>
         <div class="rij">
           <div class="veld"><label for="in-opvang">Opvang bij</label><input type="text" id="in-opvang" maxlength="60" required></div>
@@ -118,7 +151,19 @@
         <ul class="lijst scroll" id="periodes" tabindex="0" aria-label="Ingestelde periodes"></ul>
       </section>
     </div>
+    </div>
   </main>
+
+  <dialog id="dlg-betaling" aria-labelledby="betaling-kop">
+    <form id="form-betaling" autocomplete="off">
+      <h2 id="betaling-kop">Markeer als betaald</h2>
+      <p class="voor" id="betaling-wat"></p>
+      <div class="veld"><label for="bt-datum">Betaaldatum</label><input type="date" id="bt-datum" required></div>
+      <div class="veld"><label for="bt-methode">Methode (optioneel)</label><select id="bt-methode"><option value="">—</option><option selected>Contant</option><option>Overboeking</option><option>Tikkie</option><option>Incasso</option><option>Anders</option></select></div>
+      <div class="veld"><label for="bt-notitie">Notitie (optioneel)</label><input type="text" id="bt-notitie" maxlength="200"></div>
+      <div class="acties"><button class="btn btn-oranje" type="submit">Opslaan als betaald</button><button class="btn btn-ghost" type="button" id="bt-annuleer">Annuleren</button></div>
+    </form>
+  </dialog>
 
   <div class="melding" id="melding" role="status" aria-live="polite" hidden></div>
   <script src="/admin/js/shell.js"></script>

@@ -70,50 +70,62 @@ for (const breedte of [1440, 390]) {
   // Dagopvang
   p = await open('/admin/dagopvang/', breedte);
   await p.page.waitForSelector('.dag');
+  // Klik via het element zelf: zo kan de vaste topbalk geen klik onderscheppen.
+  const klik = (sel) => p.page.$eval(sel, (e) => { e.scrollIntoView({ block: 'center' }); }).then(() => p.page.click(sel));
+  await klik('#tab-profiel');
   await zet(p.page, '#in-start', '2026-10-01');
-  await zet(p.page, '#in-vast', '11');
-  await p.page.click('#form-instellingen [type=submit]');
+  await klik('#form-instellingen [type=submit]');
   await p.page.waitForNetworkIdle();
-  // Klikken wisselt de status; focus blijft op de dag.
+  // Kalender: een dag selecteren en de status wijzigen.
+  await klik('#tab-kalender');
   const datum = await p.page.$eval('.dag[data-soort=vast]', (e) => e.dataset.datum);
-  for (const soort of ['flex', 'vervallen', 'vast']) {
-    await p.page.click(`[data-datum="${datum}"]`);
+  for (const [zetten, soort] of [['flex', 'flex'], ['vervallen', 'vervallen'], ['standaard', 'vast']]) {
+    await klik(`[data-datum="${datum}"]`);
+    await klik(`[data-zet="${zetten}"]`);
     await wacht(p.page, (d, s) => document.querySelector(`[data-datum="${d}"]`).dataset.soort === s, datum, soort);
   }
-  is('focus blijft op de dag', await p.page.evaluate(() => document.activeElement.dataset.datum) === datum);
+  // Aaneengesloten: eerste en laatste dag.
+  await klik(`[data-datum="${datum.slice(0, 8)}07"]`);
+  await klik(`[data-datum="${datum.slice(0, 8)}10"]`);
+  is('reeks geselecteerd', await p.page.$$eval('.dag[aria-pressed=true]', (l) => l.length) === 4);
+  await controleer(p, `dagopvang-kalender-${breedte}`);
+  await klik('[data-zet=wis]');
   // Periode toevoegen laat vaste dagen vervallen.
+  await klik('#tab-profiel');
   await p.page.type('#pe-naam', `Vakantie met een lange naam ${breedte}`);
   await zet(p.page, '#pe-van', datum);
-  await p.page.click('#form-periode [type=submit]');
+  await klik('#form-periode [type=submit]');
   await wacht(p.page, (d) => document.querySelector(`[data-datum="${d}"]`).dataset.soort === 'vervallen', datum);
-  // Uitklappen en ziek melden.
+  await controleer(p, `dagopvang-profiel-${breedte}`);
+  // Overzicht: uitklappen en ziek melden.
+  await klik('#tab-overzicht');
   const rijen = () => p.page.$$eval('#komend li', (l) => l.length);
   const kort = await rijen();
   is('aankomende dagen beperkt', kort <= 6, String(kort));
-  // Eerst centreren: onder de vaste topbalk zou de klik op de navigatie landen.
-  await p.page.$eval('#meer', (e) => e.scrollIntoView({ block: 'center' }));
-  await p.page.click('#meer');
+  await klik('#meer');
   is('uitklappen toont meer', await rijen() > kort);
-  await p.page.$eval('#meer', (e) => e.scrollIntoView({ block: 'center' }));
-  await p.page.click('#meer');
+  await klik('#meer');
   is('inklappen', await rijen() === kort);
-  await p.page.click('[data-ziek][data-waarde=true]');
+  await klik('[data-ziek][data-waarde=true]');
   await bevat(p.page, '#komend', 'Herstel');
-  await p.page.click('[data-ziek][data-waarde=false]');
+  await klik('[data-ziek][data-waarde=false]');
   await wacht(p.page, () => !document.querySelector('#komend').textContent.includes('Herstel'));
+  await controleer(p, `dagopvang-overzicht-${breedte}`);
   // Betalen met datum, methode en notitie; daarna weer openzetten.
-  await p.page.click('[data-post][data-betaald=true]');
-  await p.page.select('#bt-methode', 'Tikkie');
+  await klik('#tab-betalen');
+  await klik('#posten-vast [data-post][data-betaald=true]');
   await p.page.type('#bt-notitie', 'Een vrij lange notitie bij deze betaling om de breedte te testen');
-  await controleer(p, `dagopvang-betalen-${breedte}`);
+  await controleer(p, `dagopvang-dialoog-${breedte}`);
   await p.page.click('#form-betaling [type=submit]');
-  await bevat(p.page, '#posten', 'Betaald op');
-  await controleer(p, `dagopvang-${breedte}`);
-  await p.page.click('[data-post][data-betaald=false]');
-  await wacht(p.page, () => !document.querySelector('#posten').textContent.includes('Betaald op'));
-  await p.page.click('#periodes [data-weg]');
+  await bevat(p.page, '#posten-vast', 'Betaald op');
+  await controleer(p, `dagopvang-betalen-${breedte}`);
+  await klik('[data-post][data-betaald=false]');
+  await wacht(p.page, () => !document.querySelector('#posten-vast').textContent.includes('Betaald op'));
+  await klik('#tab-profiel');
+  await klik('#periodes [data-weg]');
   await wacht(p.page, (d) => document.querySelector(`[data-datum="${d}"]`).dataset.soort === 'vast', datum);
-  await p.page.click('#volgende');
+  await klik('#tab-kalender');
+  await klik('#volgende');
   await wacht(p.page, (d) => document.querySelector('.dag').dataset.datum.slice(0, 7) !== d.slice(0, 7), datum);
   await p.page.close();
 

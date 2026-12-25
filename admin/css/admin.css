@@ -107,16 +107,9 @@ tr[data-href] { cursor:pointer; }
 .dag.afwijkend::after { content:""; position:absolute; left:50%; bottom:5px; width:5px; height:5px; margin-left:-2.5px; border-radius:50%; background:currentColor; }
 .dag.vandaag { box-shadow:0 0 0 2px var(--text); }
 
-.dag.s-flex { background:rgba(255,140,0,0.14); border:2px dashed var(--orange); color:var(--orange); }
-.dag.s-vervallen { background:repeating-linear-gradient(135deg, rgba(255,140,0,0.16) 0 4px, transparent 4px 9px), var(--elev); border-color:rgba(255,140,0,0.3); color:var(--muted); }
-.dag.s-vast { background:var(--orange); border-color:var(--orange); color:#000; }
-.dag.ziek { background:rgba(255,107,107,0.16); border:1px solid var(--rood); color:var(--rood); text-decoration:line-through; }
 .legenda { list-style:none; display:flex; flex-wrap:wrap; gap:6px 16px; font-size:0.74rem; color:var(--muted); }
 .legenda li { display:flex; align-items:center; gap:6px; }
 .stip { width:13px; height:13px; border-radius:3px; border:1px solid var(--border-light); background:var(--elev); }
-.stip.s-vast { background:var(--orange); border-color:var(--orange); }
-.stip.s-flex { background:rgba(255,140,0,0.14); border:2px dashed var(--orange); }
-.stip.s-vervallen { background:repeating-linear-gradient(135deg, rgba(255,140,0,0.45) 0 2px, transparent 2px 5px), var(--elev); }
 .week { font-family:var(--font-body); font-size:0.64rem; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:var(--dim); margin:10px 0 2px; }
 .week:first-child { margin-top:0; }
 h3 { font-size:0.85rem; }
@@ -126,7 +119,7 @@ h3 { font-size:0.85rem; }
 .badge-rood { background:rgba(255,107,107,0.16); color:var(--rood); }
 td .sub { display:block; font-size:0.73rem; color:var(--dim); line-height:1.45; }
 .scroll { max-height:320px; overflow-y:auto; }
-.melding { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); z-index:50; width:max-content; max-width:92vw; padding:11px 16px; border-radius:6px;
+.melding { pointer-events:none; position:fixed; left:50%; bottom:22px; transform:translateX(-50%); z-index:50; width:max-content; max-width:92vw; padding:11px 16px; border-radius:6px;
            background:var(--float); border:1px solid rgba(95,208,138,0.5); box-shadow:0 14px 34px rgba(0,0,0,0.6); }
 .melding.fout { border-color:rgba(255,107,107,0.6); color:#ffb0b0; }
 
