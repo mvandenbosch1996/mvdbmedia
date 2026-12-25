@@ -1,12 +1,12 @@
 // GET  /api/vastelasten                -> { items, totaal }
 // POST /api/vastelasten {actie, ...}   -> idem (acties: opslaan, verwijder)
-// Privé vaste lasten, los van de zakelijke boekhouding. Vereist sessiecookie. KV key "prive-vastelasten".
+// Privé vaste lasten en inkomsten, los van de zakelijke boekhouding. Vereist sessiecookie. KV key "prive-vastelasten".
 
 import { json, weiger, leesBody, laad, bewaar, BESCHADIGD } from "../_lib/api.js";
-import { leegLijst, pasVasteLastenToe, vasteLastenTotaal, volgendeIncasso } from "../_lib/lijsten.js";
+import { leegLijst, pasVasteLastenToe, vasteLastenTotaal, volgendeIncasso, typeVan } from "../_lib/lijsten.js";
 
 const KEY = "prive-vastelasten";
-const antwoord = (data) => json({ items: data.items.map((x) => ({ ...x, volgende: volgendeIncasso(x) })), totaal: vasteLastenTotaal(data) });
+const antwoord = (data) => json({ items: data.items.map((x) => ({ ...x, type: typeVan(x), volgende: volgendeIncasso(x) })), totaal: vasteLastenTotaal(data) });
 
 export async function onRequestGet(context) {
   const nee = await weiger(context);

@@ -4,11 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow, noarchive">
-  <title>Vaste lasten — MVDBmedia</title>
+  <title>Vaste lasten &amp; inkomsten — MVDBmedia</title>
   <link rel="preload" href="/fonts/bebas-neue-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/fonts/fonts.css">
   <link rel="stylesheet" href="/admin/css/admin.css">
+  <link rel="stylesheet" href="/admin/css/vaste-lasten.css">
 </head>
 <body>
   <a class="skip" href="#main">Naar de inhoud</a>
@@ -28,31 +29,54 @@
   </header>
 
   <main class="wrap" id="main">
-    <h1 class="vh">Privé vaste lasten</h1>
+    <h1 class="vh">Privé vaste lasten en inkomsten</h1>
     <section class="kpis" id="kpi" aria-label="Kerncijfers"></section>
     <form class="kaart" id="form-last" autocomplete="off" aria-labelledby="vl-titel">
       <h2 id="vl-titel">Vaste last toevoegen</h2>
       <input type="hidden" id="vl-id">
       <div class="rij">
+        <div class="veld"><label for="vl-type">Type</label><select id="vl-type"><option value="last">Vaste last</option><option value="inkomst">Inkomst</option></select></div>
         <div class="veld"><label for="vl-naam">Naam</label><input type="text" id="vl-naam" maxlength="100" required></div>
         <div class="veld"><label for="vl-categorie">Categorie</label><input type="text" id="vl-categorie" maxlength="40" list="categorieen">
-          <datalist id="categorieen"><option value="Wonen"></option><option value="Verzekering"></option><option value="Vervoer"></option><option value="Abonnement"></option><option value="Huisdier"></option></datalist></div>
+          <datalist id="categorieen"><option value="Wonen"></option><option value="Verzekering"></option><option value="Vervoer"></option><option value="Abonnement"></option><option value="Huisdier"></option></datalist>
+          <datalist id="categorieen-inkomst"><option value="Salaris"></option><option value="Uitkering"></option><option value="Toeslag"></option><option value="Huur ontvangen"></option><option value="Overig"></option></datalist></div>
         <div class="veld"><label for="vl-bedrag">Bedrag (€)</label><input type="number" id="vl-bedrag" min="0.01" step="0.01" inputmode="decimal" required></div>
         <div class="veld"><label for="vl-frequentie">Per</label><select id="vl-frequentie"><option value="maand">Maand</option><option value="kwartaal">Kwartaal</option><option value="halfjaar">Halfjaar</option><option value="jaar">Jaar</option></select></div>
-        <div class="veld"><label for="vl-incasso">Incassodatum</label><input type="date" id="vl-incasso" aria-describedby="vl-incasso-uitleg"></div>
+        <div class="veld"><label for="vl-incasso" id="vl-incasso-label">Incassodatum</label><input type="date" id="vl-incasso" aria-describedby="vl-incasso-uitleg"></div>
         <div class="veld"><label for="vl-eind">Loopt tot (optioneel)</label><input type="date" id="vl-eind"></div>
       </div>
       <p class="hint" id="vl-incasso-uitleg">Incassodatum is niet verplicht: kies één dag waarop het wordt afgeschreven. De volgende data rekent de pagina zelf uit.</p>
       <div class="acties"><button class="btn btn-oranje" type="submit">Opslaan</button><button class="btn btn-ghost" type="button" id="vl-annuleer" hidden>Annuleren</button></div>
     </form>
-    <div class="kaart tabelkaart">
-      <table class="stapel">
-        <caption class="vh">Privé vaste lasten</caption>
-        <thead><tr><th scope="col">Naam</th><th scope="col">Categorie</th><th scope="col">Volgende incasso</th><th scope="col" class="r">Bedrag</th><th scope="col" class="r">Per maand</th><th scope="col"><span class="vh">Acties</span></th></tr></thead>
-        <tbody id="tbody"></tbody>
+    <section class="kaart" aria-labelledby="titel-overzicht">
+      <h2 id="titel-overzicht">Overzicht binnenkomt &amp; afgaat</h2>
+      <table class="overzicht">
+        <thead><tr><td></td><th scope="col" class="r">Per maand</th><th scope="col" class="r">Per jaar</th></tr></thead>
+        <tbody id="overzicht"></tbody>
       </table>
-      <p class="leeg" id="leeg" hidden>Nog geen vaste lasten.</p>
-    </div>
+    </section>
+    <section class="groep" aria-labelledby="titel-last">
+      <h2 id="titel-last">Vaste lasten</h2>
+      <div class="kaart tabelkaart">
+        <table class="stapel">
+          <caption class="vh">Vaste lasten</caption>
+          <thead><tr><th scope="col">Naam</th><th scope="col">Categorie</th><th scope="col">Volgende incasso</th><th scope="col" class="r">Bedrag</th><th scope="col" class="r">Per maand</th><th scope="col"><span class="vh">Acties</span></th></tr></thead>
+          <tbody id="tbody-last"></tbody>
+        </table>
+        <p class="leeg" id="leeg-last" hidden>Nog geen vaste lasten.</p>
+      </div>
+    </section>
+    <section class="groep" aria-labelledby="titel-inkomst">
+      <h2 id="titel-inkomst">Inkomsten</h2>
+      <div class="kaart tabelkaart">
+        <table class="stapel">
+          <caption class="vh">Inkomsten</caption>
+          <thead><tr><th scope="col">Naam</th><th scope="col">Categorie</th><th scope="col">Volgende ontvangst</th><th scope="col" class="r">Bedrag</th><th scope="col" class="r">Per maand</th><th scope="col"><span class="vh">Acties</span></th></tr></thead>
+          <tbody id="tbody-inkomst"></tbody>
+        </table>
+        <p class="leeg" id="leeg-inkomst" hidden>Nog geen inkomsten.</p>
+      </div>
+    </section>
   </main>
 
   <div class="melding" id="melding" role="status" aria-live="polite" hidden></div>

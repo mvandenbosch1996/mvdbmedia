@@ -58,14 +58,29 @@ const zet = (page, sel, waarde) => page.$eval(sel, (e, v) => { e.value = v; }, w
 }
 
 for (const breedte of [1440, 390]) {
-  // Vaste lasten
+  // Vaste lasten en inkomsten
   let p = await open('/admin/vaste-lasten/', breedte);
   await p.page.type('#vl-naam', `Huur ${breedte}`);
   await p.page.type('#vl-bedrag', '900');
-  await p.page.$eval('#vl-incasso', (e) => { e.value = '2099-03-15'; });
+  await zet(p.page, '#vl-incasso', '2099-03-15');
   await p.page.click('#form-last [type=submit]');
-  await bevat(p.page, '#tbody', `Huur ${breedte}`);
-  await bevat(p.page, '#tbody', '2099');
+  await bevat(p.page, '#tbody-last', `Huur ${breedte}`);
+  await bevat(p.page, '#tbody-last', '2099');
+  await p.page.select('#vl-type', 'inkomst');
+  await bevat(p.page, '#vl-titel', 'Inkomst toevoegen');
+  await bevat(p.page, '#vl-incasso-label', 'Ontvangstdatum');
+  await p.page.type('#vl-naam', `Salaris ${breedte}`);
+  await p.page.type('#vl-bedrag', '2500');
+  await p.page.click('#form-last [type=submit]');
+  await bevat(p.page, '#tbody-inkomst', `Salaris ${breedte}`);
+  is('type blijft staan na opslaan', await p.page.$eval('#vl-type', (e) => e.value) === 'inkomst');
+  is('inkomst staat niet bij de lasten', !(await p.page.$eval('#tbody-last', (e) => e.textContent)).includes('Salaris'));
+  await bevat(p.page, '#kpi', 'Over per maand');
+  await bevat(p.page, '#overzicht', 'Binnenkomt');
+  await p.page.$eval('#tbody-last [data-wijzig]', (e) => e.click());
+  await bevat(p.page, '#vl-titel', 'Vaste last wijzigen');
+  await p.page.$eval('#vl-annuleer', (e) => e.click());
+  if (breedte === 390) is('kerncijfers in twee kolommen', await p.page.$$eval('#kpi .kpi', (k) => k[0].offsetTop === k[1].offsetTop));
   await controleer(p, `vaste-lasten-${breedte}`);
   await p.page.close();
 

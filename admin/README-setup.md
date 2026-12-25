@@ -66,7 +66,7 @@ Open `http://localhost:8788/admin/login/`.
 | `/admin/facturen/` | Facturen en offertes (voorheen `/admin/overzicht/`) | `doc-*` |
 | `/admin/boekhouding/` | Zakelijke boekhouding | `boek-<jaar>` |
 | `/admin/dagopvang/` | Contract, kalender, vakanties en betalingen | `dagopvang` |
-| `/admin/vaste-lasten/` | Privé vaste lasten | `prive-vastelasten` |
+| `/admin/vaste-lasten/` | Privé vaste lasten en inkomsten | `prive-vastelasten` |
 
 Agenda-feed voor de iPhone: `/api/agenda.ics?token=…` (link staat op het dashboard). "Nieuwe link" maakt de oude ongeldig.
 

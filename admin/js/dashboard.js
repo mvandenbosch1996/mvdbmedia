@@ -55,7 +55,8 @@
 
   async function lasten() {
     const { totaal } = await verzoek("/api/vastelasten");
-    return { waarde: euro(totaal.perMaand), sub: `${totaal.aantal} posten · ${euro(totaal.perJaar)} per jaar` };
+    const { aantal, perMaand, perJaar } = totaal.lasten;
+    return { waarde: euro(perMaand), sub: `${aantal} posten · ${euro(perJaar)} per jaar` };
   }
 
   // ---------- to-do ----------

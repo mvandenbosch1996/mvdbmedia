@@ -1,5 +1,5 @@
 // functions/_lib/lijsten.js
-// Validatie en mutaties voor privé vaste lasten, to-do's en agenda-afspraken. Pure functies.
+// Validatie en mutaties voor privé vaste lasten en inkomsten, to-do's en agenda-afspraken. Pure functies.
 
 import { fout, tekst, geldigeDatum, geldigeTijd, parseBedrag, vandaag } from "./invoer.js";
 
@@ -28,7 +28,11 @@ function verwijder(data, id) {
   return { ok: true, data };
 }
 
-// ---------- vaste lasten ----------
+// ---------- vaste lasten en inkomsten ----------
+export const TYPES = ["last", "inkomst"];
+// Regels van vóór het typeveld zijn vaste lasten.
+export const typeVan = (item) => (item.type === "inkomst" ? "inkomst" : "last");
+
 export function pasVasteLastenToe(data, actie, body) {
   if (actie === "verwijder") return verwijder(data, body.id);
   if (actie !== "opslaan") return fout("Onbekende actie.");
@@ -42,7 +46,10 @@ export function pasVasteLastenToe(data, actie, body) {
   if (incasso && !geldigeDatum(incasso)) return fout("Ongeldige incassodatum.");
   const einddatum = tekst(i.einddatum, 10);
   if (einddatum && !geldigeDatum(einddatum)) return fout("Ongeldige einddatum.");
-  return upsert(data, tekst(i.id, 60), { naam, categorie: tekst(i.categorie, 40) || "Overig", bedrag, frequentie: i.frequentie, incasso, einddatum });
+  const type = tekst(i.type, 10);
+  if (type && !TYPES.includes(type)) return fout("Ongeldig type.");
+  // Zonder type blijft een bestaande regel wat hij was; een nieuwe wordt een vaste last.
+  return upsert(data, tekst(i.id, 60), { ...(type ? { type } : {}), naam, categorie: tekst(i.categorie, 40) || "Overig", bedrag, frequentie: i.frequentie, incasso, einddatum });
 }
 
 // Eerstvolgende afschrijving vanaf vandaag, doorgerekend vanuit één bekende incassodatum.
@@ -59,11 +66,18 @@ export function volgendeIncasso(item, nu = new Date()) {
   return item.einddatum && datum > item.einddatum ? "" : datum;
 }
 
+// Gemiddelden van de lopende posten, per type, en wat er overblijft (in centen gerekend).
 export function vasteLastenTotaal(data, nu = new Date()) {
   const dag = vandaag(nu);
-  const actief = data.items.filter((x) => !x.einddatum || x.einddatum >= dag);
-  const perJaarCent = actief.reduce((s, x) => s + Math.round(x.bedrag * 100) * (12 / FREQUENTIES[x.frequentie]), 0);
-  return { aantal: actief.length, perMaand: Math.round(perJaarCent / 12) / 100, perJaar: perJaarCent / 100 };
+  const tel = (type) => {
+    const actief = data.items.filter((x) => typeVan(x) === type && (!x.einddatum || x.einddatum >= dag));
+    const perJaarCent = actief.reduce((s, x) => s + Math.round(x.bedrag * 100) * (12 / FREQUENTIES[x.frequentie]), 0);
+    return { aantal: actief.length, perMaand: Math.round(perJaarCent / 12) / 100, perJaar: perJaarCent / 100 };
+  };
+  const lasten = tel("last");
+  const inkomsten = tel("inkomst");
+  const verschil = (k) => Math.round(inkomsten[k] * 100 - lasten[k] * 100) / 100;
+  return { lasten, inkomsten, over: { perMaand: verschil("perMaand"), perJaar: verschil("perJaar") } };
 }
 
 // ---------- to-do ----------

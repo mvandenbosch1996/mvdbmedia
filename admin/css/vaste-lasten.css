@@ -1,0 +1,16 @@
+/* Alleen voor /admin/vaste-lasten/. */
+.groep { display:flex; flex-direction:column; gap:10px; min-width:0; }
+.overzicht th, .overzicht td { padding:8px 6px; font-size:0.85rem; }
+.overzicht thead th { font-size:0.62rem; }
+.overzicht tbody th { text-align:left; font-weight:500; }
+.overzicht tbody tr:last-child > * { border-top:1px solid var(--border-light); font-weight:700; }
+.overzicht td.r { white-space:nowrap; }
+
+/* Op de telefoon blijven de vier kerncijfers in twee kolommen. */
+@media (max-width:420px) {
+  #kpi { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+  #kpi .kpi { padding:12px; }
+  #kpi .kpi-waarde { font-size:1.65rem; }
+  #kpi .kpi-sub { font-size:0.68rem; }
+  .overzicht th, .overzicht td { padding:7px 3px; font-size:0.8rem; }
+}

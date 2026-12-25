@@ -163,7 +163,19 @@ for (const item of [{ naam: 'Huur', bedrag: '900,00', frequentie: 'maand', incas
   gelijk(`vaste last ${item.naam}`, (await roep('vastelasten', { body: { actie: 'opslaan', item } })).status, 200);
 }
 const vl = (await roep('vastelasten')).data;
-gelijk('totaal per maand / jaar, gestopte post telt niet', [vl.totaal.perMaand, vl.totaal.perJaar, vl.totaal.aantal], [910, 10920, 2]);
+gelijk('totaal per maand / jaar, gestopte post telt niet', [vl.totaal.lasten.perMaand, vl.totaal.lasten.perJaar, vl.totaal.lasten.aantal], [910, 10920, 2]);
+gelijk('zonder type is het een vaste last', [vl.items.map((x) => x.type), vl.totaal.inkomsten.perMaand, vl.totaal.over.perMaand], [['last', 'last', 'last'], 0, -910]);
+const inkomst = (item) => roep('vastelasten', { body: { actie: 'opslaan', item: { type: 'inkomst', frequentie: 'maand', ...item } } });
+await inkomst({ naam: 'Salaris', bedrag: '2500,50' });
+let met = (await inkomst({ naam: 'Vakantiegeld', bedrag: 1200, frequentie: 'jaar' })).data;
+await inkomst({ naam: 'Oude toeslag', bedrag: 99, einddatum: '2020-01-01' });
+gelijk('inkomsten per maand / jaar', [met.totaal.inkomsten.perMaand, met.totaal.inkomsten.perJaar, met.totaal.inkomsten.aantal], [2600.5, 31206, 2]);
+gelijk('over per maand en jaarsaldo', [met.totaal.over.perMaand, met.totaal.over.perJaar], [1690.5, 20286]);
+gelijk('inkomsten tellen niet bij de lasten', met.totaal.lasten.perMaand, 910);
+const salaris = met.items.find((x) => x.naam === 'Salaris');
+met = (await roep('vastelasten', { body: { actie: 'opslaan', item: { id: salaris.id, naam: 'Loon', bedrag: 2500.5, frequentie: 'maand' } } })).data;
+gelijk('wijzigen zonder type behoudt inkomst', met.items.find((x) => x.id === salaris.id).type, 'inkomst');
+gelijk('onbekend type', (await inkomst({ naam: 'x', bedrag: 1, type: 'bonus' })).status, 400);
 const volgende = (incasso, frequentie, op, einddatum = '') => L.volgendeIncasso({ incasso, frequentie, einddatum }, new Date(`${op}T12:00:00Z`));
 gelijk('incasso in de toekomst blijft staan', volgende('2027-03-15', 'jaar', '2026-12-25'), '2027-03-15');
 gelijk('incasso vandaag telt nog', volgende('2026-11-25', 'maand', '2026-12-25'), '2026-12-25');
