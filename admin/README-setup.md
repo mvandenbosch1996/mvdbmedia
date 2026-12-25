@@ -65,9 +65,11 @@ Open `http://localhost:8788/admin/login/`.
 | `/admin/` | Dashboard: kerncijfers, to-do, agenda | `todo`, `agenda`, `agenda-token` |
 | `/admin/facturen/` | Facturen en offertes (voorheen `/admin/overzicht/`) | `doc-*` |
 | `/admin/boekhouding/` | Zakelijke boekhouding | `boek-<jaar>` |
-| `/admin/dagopvang/` | Planning, kosten en betaalstatus | `dagopvang` |
+| `/admin/dagopvang/` | Contract, kalender, vakanties en betalingen | `dagopvang` |
 | `/admin/vaste-lasten/` | Privé vaste lasten | `prive-vastelasten` |
 
 Agenda-feed voor de iPhone: `/api/agenda.ics?token=…` (link staat op het dashboard). "Nieuwe link" maakt de oude ongeldig.
+
+Dagopvang: vaste dagen worden per kwartaal vooruit berekend, flexibele dagen per maand achteraf. Vakantie- en feestdagperiodes laten vaste dagen vervallen; die voeg je zelf toe op de pagina.
 
 Testen: `npm run check`; UI: start `npx wrangler@4 pages dev . --port 8788 --kv FACTUREN --binding SESSION_SECRET=test-geheim` en draai `npm run check:admin-ui`.

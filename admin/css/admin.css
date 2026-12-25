@@ -6,6 +6,7 @@
 body { background:radial-gradient(900px 420px at 85% -80px, rgba(255,140,0,0.08), transparent 70%),
                   radial-gradient(700px 500px at -10% 110%, rgba(255,140,0,0.04), transparent 70%), var(--bg);
        color:var(--text); font-family:var(--font-body); font-size:14px; line-height:1.7; min-height:100vh; }
+html { scroll-padding-top:80px; }
 [hidden] { display:none !important; }
 .vh { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
 .skip { position:absolute; left:-9999px; }
@@ -103,10 +104,28 @@ tr[data-href] { cursor:pointer; }
        font-family:var(--font-display); font-size:1.15rem; letter-spacing:0.04em; transition:transform 0.15s var(--ease); }
 .dag:hover { border-color:var(--orange); transform:translateY(-1px); }
 .dag:active { transform:translateY(1px); }
-.dag[aria-pressed=true] { background:var(--orange); border-color:var(--orange); color:#000; }
 .dag.afwijkend::after { content:""; position:absolute; left:50%; bottom:5px; width:5px; height:5px; margin-left:-2.5px; border-radius:50%; background:currentColor; }
 .dag.vandaag { box-shadow:0 0 0 2px var(--text); }
 
+.dag.s-flex { background:rgba(255,140,0,0.14); border:2px dashed var(--orange); color:var(--orange); }
+.dag.s-vervallen { background:repeating-linear-gradient(135deg, rgba(255,140,0,0.16) 0 4px, transparent 4px 9px), var(--elev); border-color:rgba(255,140,0,0.3); color:var(--muted); }
+.dag.s-vast { background:var(--orange); border-color:var(--orange); color:#000; }
+.dag.ziek { background:rgba(255,107,107,0.16); border:1px solid var(--rood); color:var(--rood); text-decoration:line-through; }
+.legenda { list-style:none; display:flex; flex-wrap:wrap; gap:6px 16px; font-size:0.74rem; color:var(--muted); }
+.legenda li { display:flex; align-items:center; gap:6px; }
+.stip { width:13px; height:13px; border-radius:3px; border:1px solid var(--border-light); background:var(--elev); }
+.stip.s-vast { background:var(--orange); border-color:var(--orange); }
+.stip.s-flex { background:rgba(255,140,0,0.14); border:2px dashed var(--orange); }
+.stip.s-vervallen { background:repeating-linear-gradient(135deg, rgba(255,140,0,0.45) 0 2px, transparent 2px 5px), var(--elev); }
+.week { font-family:var(--font-body); font-size:0.64rem; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:var(--dim); margin:10px 0 2px; }
+.week:first-child { margin-top:0; }
+h3 { font-size:0.85rem; }
+.totaal { font-size:0.8rem; color:var(--muted); }
+.totaal strong { font-family:var(--font-display); font-weight:400; font-size:1.7rem; letter-spacing:0.02em; color:var(--text); margin-left:8px; }
+.totaal strong.accent { color:var(--orange); }
+.badge-rood { background:rgba(255,107,107,0.16); color:var(--rood); }
+td .sub { display:block; font-size:0.73rem; color:var(--dim); line-height:1.45; }
+.scroll { max-height:320px; overflow-y:auto; }
 .melding { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); z-index:50; width:max-content; max-width:92vw; padding:11px 16px; border-radius:6px;
            background:var(--float); border:1px solid rgba(95,208,138,0.5); box-shadow:0 14px 34px rgba(0,0,0,0.6); }
 .melding.fout { border-color:rgba(255,107,107,0.6); color:#ffb0b0; }

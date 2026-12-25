@@ -11,7 +11,7 @@
 
   // ---------- kerncijfers ----------
   const VOLGORDE = ["documenten", "btw", "opvang", "lasten"];
-  const TITELS = { documenten: ["Facturen & offertes", "/admin/facturen/"], btw: ["Btw-reservering", "/admin/boekhouding/"], opvang: ["Dagopvang deze maand", "/admin/dagopvang/"], lasten: ["Vaste lasten per maand", "/admin/vaste-lasten/"] };
+  const TITELS = { documenten: ["Facturen & offertes", "/admin/facturen/"], btw: ["Btw-reservering", "/admin/boekhouding/"], opvang: ["Dagopvang openstaand", "/admin/dagopvang/"], lasten: ["Vaste lasten per maand", "/admin/vaste-lasten/"] };
   function renderKpi() {
     $("kpi").innerHTML = VOLGORDE.map((k) => {
       const v = kpis[k] || { waarde: "…", sub: "Laden" };
@@ -45,11 +45,12 @@
   }
 
   async function opvang() {
-    const d = await verzoek("/api/dagopvang");
-    const m = d.maand;
-    if (!m.tarief) return { waarde: `${m.aantal} dagen`, sub: "Vul nog een dagtarief in" };
-    const open = d.openstaand.bedrag;
-    return { waarde: euro(m.kosten), sub: `${m.aantal} dagen · ${open > 0 ? euro(open) + " nog te betalen" : "alles betaald"}` };
+    const { openstaand: o } = await verzoek("/api/dagopvang");
+    const p = o.eerstvolgende;
+    if (!p) return { waarde: euro(0), klasse: "groen", sub: "Alles betaald" };
+    const naam = p.type === "vast" ? `vast ${p.periode.slice(5)} ${p.periode.slice(0, 4)}` : `flexibel ${datumNl(p.periode + "-01", { month: "long" })}`;
+    const wanneer = p.status === "te_laat" ? "te laat sinds" : "uiterlijk";
+    return { waarde: euro(o.bedrag), klasse: p.status === "te_laat" ? "rood" : "accent", sub: `Eerstvolgende: ${euro(p.bedrag)} ${naam}, ${wanneer} ${datumNl(p.vervaldatum)}` };
   }
 
   async function lasten() {

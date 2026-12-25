@@ -29,7 +29,7 @@
 
   <main class="wrap" id="main">
     <h1 class="vh">Dagopvang van Ziggy</h1>
-    <section class="kpis" id="kpi" aria-label="Kerncijfers"></section>
+
     <div class="twee breed-links">
       <section class="kaart" aria-labelledby="maand-titel">
         <div class="kaart-kop">
@@ -38,34 +38,86 @@
           <button class="btn btn-ghost btn-klein" type="button" id="volgende" aria-label="Volgende maand">&rarr;</button>
         </div>
         <div class="kalender-kop" aria-hidden="true"><span>Ma</span><span>Di</span><span>Wo</span><span>Do</span><span>Vr</span><span>Za</span><span>Zo</span></div>
-        <div class="kalender" id="kalender" role="group" aria-label="Opvangdagen, klik om aan of uit te zetten"></div>
-        <p class="hint">Klik op een dag om die aan of uit te zetten. Een stip betekent: afwijkend van het vaste weekpatroon.</p>
+        <div class="kalender" id="kalender" role="group" aria-label="Opvangkalender, klik op een dag om de status te wisselen"></div>
+        <ul class="legenda" aria-label="Legenda">
+          <li><span class="stip s-vast" aria-hidden="true"></span>Vast</li>
+          <li><span class="stip s-flex" aria-hidden="true"></span>Flexibel</li>
+          <li><span class="stip s-vervallen" aria-hidden="true"></span>Vakantie / vervallen</li>
+          <li><span class="stip s-vrij" aria-hidden="true"></span>Gesloten / beschikbaar</li>
+        </ul>
+        <p class="hint">Klik om te wisselen. Vaste dag: vast, flexibel, vervallen. Vrije dag: vrij, flexibel, vast.</p>
+        <p class="hint" id="flex-loopt"></p>
       </section>
-      <section class="kaart" aria-labelledby="kw-titel">
-        <h2 id="kw-titel">Kwartaal</h2>
-        <ul class="lijst" id="kwartaal"></ul>
+
+      <section class="kaart" aria-labelledby="komend-titel">
+        <h2 id="komend-titel">Aankomende dagen</h2>
+        <div id="komend"></div>
+        <button class="btn btn-ghost" type="button" id="meer" aria-expanded="false" aria-controls="komend" hidden>Toon meer</button>
       </section>
     </div>
-    <form class="kaart" id="form-instellingen" autocomplete="off" aria-labelledby="inst-titel">
-      <h2 id="inst-titel">Planning en tarief</h2>
-      <fieldset class="weekdagen"><legend>Vaste dagen</legend>
-            <label class="vink"><input type="checkbox" name="weekdag" value="1"> Ma</label>
-            <label class="vink"><input type="checkbox" name="weekdag" value="2"> Di</label>
-            <label class="vink"><input type="checkbox" name="weekdag" value="3"> Wo</label>
-            <label class="vink"><input type="checkbox" name="weekdag" value="4"> Do</label>
-            <label class="vink"><input type="checkbox" name="weekdag" value="5"> Vr</label>
-            <label class="vink"><input type="checkbox" name="weekdag" value="6"> Za</label>
-            <label class="vink"><input type="checkbox" name="weekdag" value="7"> Zo</label>
-      </fieldset>
-      <div class="rij">
-        <div class="veld"><label for="in-opvang">Opvang bij</label><input type="text" id="in-opvang" maxlength="60" required></div>
-        <div class="veld"><label for="in-start">Planning geldt vanaf</label><input type="date" id="in-start" required></div>
-        <div class="veld"><label for="in-tarief">Dagtarief (€)</label><input type="number" id="in-tarief" min="0" max="1000" step="0.01" inputmode="decimal"></div>
-        <div class="veld"><label for="in-vanaf">Tarief geldt vanaf maand</label><input type="month" id="in-vanaf" required></div>
-      </div>
-      <p class="hint">Betaalde maanden houden het bedrag van het moment van betalen.</p>
-      <div class="acties"><button class="btn btn-oranje" type="submit">Opslaan</button></div>
-    </form>
+
+    <section class="kaart" aria-labelledby="betaal-titel">
+      <div class="kaart-kop"><h2 id="betaal-titel">Betalingen</h2><p class="totaal" id="totaal" aria-live="polite"></p></div>
+      <form class="subkaart" id="form-betaling" hidden autocomplete="off" aria-labelledby="betaling-kop">
+        <h3 id="betaling-kop">Markeer als betaald</h3>
+        <div class="rij">
+          <div class="veld"><label for="bt-datum">Betaaldatum</label><input type="date" id="bt-datum" required></div>
+          <div class="veld"><label for="bt-methode">Methode (optioneel)</label><select id="bt-methode"><option value="">—</option><option>Overboeking</option><option>Tikkie</option><option>Contant</option><option>Incasso</option><option>Anders</option></select></div>
+          <div class="veld"><label for="bt-notitie">Notitie (optioneel)</label><input type="text" id="bt-notitie" maxlength="200"></div>
+        </div>
+        <div class="acties"><button class="btn btn-oranje" type="submit">Opslaan als betaald</button><button class="btn btn-ghost" type="button" id="bt-annuleer">Annuleren</button></div>
+      </form>
+      <table class="stapel">
+        <thead><tr><th scope="col">Post</th><th scope="col">Vervaldatum</th><th scope="col" class="r">Bedrag</th><th scope="col">Status</th><th scope="col"><span class="vh">Actie</span></th></tr></thead>
+        <tbody id="posten"></tbody>
+      </table>
+      <p class="hint">Vaste dagen betaal je per kwartaal vooruit, flexibele dagen per maand achteraf. Vakanties en feestdagen zijn al afgetrokken.</p>
+    </section>
+
+    <div class="twee">
+      <form class="kaart" id="form-instellingen" autocomplete="off" aria-labelledby="inst-titel">
+        <h2 id="inst-titel">Contract en tarieven</h2>
+        <fieldset class="weekdagen"><legend>Vaste dagen</legend>
+        <label class="vink"><input type="checkbox" name="weekdag" value="1"> Ma</label>
+        <label class="vink"><input type="checkbox" name="weekdag" value="2"> Di</label>
+        <label class="vink"><input type="checkbox" name="weekdag" value="3"> Wo</label>
+        <label class="vink"><input type="checkbox" name="weekdag" value="4"> Do</label>
+        <label class="vink"><input type="checkbox" name="weekdag" value="5"> Vr</label>
+        <label class="vink"><input type="checkbox" name="weekdag" value="6"> Za</label>
+        <label class="vink"><input type="checkbox" name="weekdag" value="7"> Zo</label>
+        </fieldset>
+        <div class="rij">
+          <div class="veld"><label for="in-vast">Vast dagtarief (€)</label><input type="number" id="in-vast" min="0" max="1000" step="0.01" inputmode="decimal" required></div>
+          <div class="veld"><label for="in-flex">Flexibel dagtarief (€)</label><input type="number" id="in-flex" min="0" max="1000" step="0.01" inputmode="decimal" required></div>
+          <div class="veld"><label for="in-vanaf">Tarieven vanaf maand</label><input type="month" id="in-vanaf" required></div>
+        </div>
+        <div class="rij">
+          <div class="veld"><label for="in-breng">Brengtijd</label><input type="time" id="in-breng" required></div>
+          <div class="veld"><label for="in-haal">Haaltijd</label><input type="time" id="in-haal" required></div>
+          <div class="veld"><label for="in-termijn">Betaaltermijn (dagen)</label><input type="number" id="in-termijn" min="0" max="60" step="1" inputmode="numeric" required></div>
+        </div>
+        <div class="rij">
+          <div class="veld"><label for="in-opvang">Opvang bij</label><input type="text" id="in-opvang" maxlength="60" required></div>
+          <div class="veld"><label for="in-start">Contract vanaf</label><input type="date" id="in-start" required></div>
+        </div>
+        <label class="vink"><input type="checkbox" id="in-ziek"> Ziek of afwezig wordt wel in rekening gebracht</label>
+        <p class="hint">Betaalde posten houden het bedrag van het moment van betalen.</p>
+        <div class="acties"><button class="btn btn-oranje" type="submit">Opslaan</button></div>
+      </form>
+
+      <section class="kaart" aria-labelledby="per-titel">
+        <h2 id="per-titel">Vakanties en feestdagen</h2>
+        <p class="hint">Vaste dagen in deze periodes vervallen automatisch: alleen flexibel.</p>
+        <form id="form-periode" class="inline-form" autocomplete="off">
+          <div class="veld groei"><label for="pe-naam">Naam</label><input type="text" id="pe-naam" maxlength="60" required></div>
+          <div class="veld"><label for="pe-van">Van</label><input type="date" id="pe-van" required></div>
+          <div class="veld"><label for="pe-tot">T/m (leeg = 1 dag)</label><input type="date" id="pe-tot"></div>
+          <button class="btn btn-oranje" type="submit">Toevoegen</button>
+        </form>
+        <div class="acties" id="feest-knoppen"></div>
+        <ul class="lijst scroll" id="periodes" tabindex="0" aria-label="Ingestelde periodes"></ul>
+      </section>
+    </div>
   </main>
 
   <div class="melding" id="melding" role="status" aria-live="polite" hidden></div>

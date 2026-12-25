@@ -13,7 +13,10 @@ export function agendaBronnen({ agenda, todo, dagopvang }, nu = new Date()) {
   }
   for (let i = -30; i <= 90; i++) {
     const datum = plusDagen(dag, i);
-    if (isOpvangdag(dagopvang, datum)) uit.push({ id: `opvang-${datum}`, soort: "opvang", titel: `Ziggy bij ${dagopvang.instellingen.opvang}`, datum });
+    if (isOpvangdag(dagopvang, datum)) {
+      const { opvang, brengtijd: begin, haaltijd: eind } = dagopvang.instellingen;
+      uit.push({ id: `opvang-${datum}`, soort: "opvang", titel: `Ziggy bij ${opvang}`, datum, begin, eind });
+    }
   }
   // Uiterste aangiftedatum = laatste dag van de maand na het kwartaal. Onderneming gestart in Q2 2026.
   const jaar = Number(dag.slice(0, 4));

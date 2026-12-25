@@ -51,33 +51,106 @@ gelijk('beschadigde opslag wordt niet overschreven', kv.get('todo'), '{kapot');
 kv.delete('todo');
 
 // ---------- dagopvang ----------
-const nu = new Date('2026-12-25T12:00:00Z');
+const nu = new Date('2026-12-25T12:00:00Z'); // vrijdag
 const d = D.leegDagopvang(nu);
-gelijk('standaard 4 dagen per week', d.instellingen.weekdagen, [1, 2, 3, 4]);
-const inst = (o) => D.pasDagopvangToe(d, 'instellingen.opslaan', { instellingen: { opvang: 'Sophie', weekdagen: [1, 2, 3, 4], startdatum: '2026-11-01', dagtarief: '22,50', vanaf: '2026-11', ...o } }, nu);
+const doe = (actie, body, doel = d, wanneer = nu) => D.pasDagopvangToe(doel, actie, body, wanneer);
+const post = (id, doel = d, wanneer = nu) => D.betaalposten(doel, wanneer).find((p) => p.id === id);
+gelijk('standaard di t/m vr', d.instellingen.weekdagen, [2, 3, 4, 5]);
+gelijk('standaardtarieven', D.tariefVoor(d, '2026-12'), { vast: 11, flex: 12.5 });
+d.instellingen.startdatum = '2026-11-01';
+const vorm = { opvang: 'Sophie', weekdagen: [2, 3, 4, 5], startdatum: '2026-11-01', tariefVast: '11,00', tariefFlex: '12,50', vanaf: '2026-11', brengtijd: '08:00', haaltijd: '17:30', termijn: 14, ziekBetaald: true };
+const inst = (o) => doe('instellingen.opslaan', { instellingen: { ...vorm, ...o } });
 is('instellingen opslaan', inst({}).ok);
-is('negatief tarief geweigerd', !inst({ dagtarief: -1 }).ok);
-is('ongeldige weekdag geweigerd', !inst({ weekdagen: [8] }).ok);
-let m = D.maandOverzicht(d, '2026-12', nu);
-gelijk('december 2026: ma-do', m.aantal, 19);
-gelijk('maandkosten', m.kosten, 427.5);
-D.pasDagopvangToe(d, 'dag.zet', { datum: '2026-12-24', opvang: false }, nu);
-D.pasDagopvangToe(d, 'dag.zet', { datum: '2026-12-25', opvang: true }, nu);
-D.pasDagopvangToe(d, 'dag.zet', { datum: '2026-12-31', opvang: false }, nu);
-gelijk('uitzonderingen tellen mee', D.maandOverzicht(d, '2026-12', nu).aantal, 18);
-D.pasDagopvangToe(d, 'dag.zet', { datum: '2026-12-31', opvang: true }, nu);
-is('terug naar patroon ruimt uitzondering op', !('2026-12-31' in d.uitzonderingen));
-gelijk('vóór startdatum geen dagen', D.maandOverzicht(d, '2026-10', nu).aantal, 0);
-gelijk('openstaand: nov + dec', D.openstaand(d, nu).maanden, ['2026-11', '2026-12']);
-is('betaling vastleggen', D.pasDagopvangToe(d, 'betaling.zet', { maand: '2026-11', betaald: true }, nu).ok);
-inst({ dagtarief: 30, vanaf: '2026-11' });
-gelijk('betaald bedrag blijft na tariefwijziging', d.betalingen['2026-11'].bedrag, 382.5);
-inst({ dagtarief: 25, vanaf: '2027-01' });
-gelijk('tarief per ingangsmaand', [D.tariefVoor(d, '2026-12'), D.tariefVoor(d, '2027-02')], [30, 25]);
-gelijk('toekomstige maand is gepland', D.maandOverzicht(d, '2027-01', nu).status, 'gepland');
-const kw = D.kwartaalOverzicht(d, '2026-12', nu);
-gelijk('kwartaal = som van maanden', kw.kosten, kw.maanden.reduce((s, x) => s + x.kosten, 0));
-gelijk('dagopvang via API', (await roep('dagopvang', { url: '/api/dagopvang?maand=2027-03' })).data.maand.maand, '2027-03');
+for (const [naam, o] of [['negatief tarief', { tariefVast: -1 }], ['ongeldige weekdag', { weekdagen: [8] }], ['haaltijd vóór brengtijd', { haaltijd: '07:00' }], ['termijn te lang', { termijn: 90 }]]) {
+  is(`${naam} geweigerd`, !inst(o).ok);
+}
+
+// periodes laten vaste dagen vervallen
+gelijk('kerst telt zonder periode als vaste dag', D.dagStatus(d, '2026-12-25').soort, 'vast');
+is('periode opslaan', doe('periode.opslaan', { periode: { naam: 'Kerstvakantie', van: '2026-12-21', tot: '2027-01-03' } }).ok);
+is('omgekeerde periode geweigerd', !doe('periode.opslaan', { periode: { naam: 'x', van: '2027-02-02', tot: '2027-02-01' } }).ok);
+const kerst = D.dagStatus(d, '2026-12-25');
+gelijk('vaste dag vervalt in vakantie', [kerst.soort, kerst.periode, kerst.telt], ['vervallen', 'Kerstvakantie', null]);
+gelijk('vast boeken in vakantie geweigerd', doe('dag.zet', { datum: '2026-12-22', status: 'vast' }).status, 400);
+is('flexibel boeken in vakantie mag', doe('dag.zet', { datum: '2026-12-22', status: 'flex' }).ok);
+gelijk('flexdag telt tegen flextarief', D.dagStatus(d, '2026-12-22').telt, 'flex');
+doe('dag.zet', { datum: '2026-12-22', status: 'vervallen' });
+is('terug naar standaard ruimt uitzondering op', !('2026-12-22' in d.uitzonderingen));
+
+// klikvolgorde
+const volgende = (datum) => D.maandOverzicht(d, datum.slice(0, 7)).dagen.find((x) => x.datum === datum);
+const reeks = (datum) => Array.from({ length: 3 }, () => { doe('dag.zet', { datum, status: volgende(datum).volgende }); return volgende(datum).soort; });
+gelijk('vaste dag: flex, vervallen, vast', reeks('2026-12-01'), ['flex', 'vervallen', 'vast']);
+gelijk('vrije dag: flex, vast, vrij', reeks('2026-12-07'), ['flex', 'vast', 'vrij']);
+is('geen uitzonderingen achtergebleven', !Object.keys(d.uitzonderingen).length);
+
+// posten: vast per kwartaal vooruit, flex per maand achteraf
+gelijk('Q4 vaste dagen: nov + dec zonder kerstvakantie', [post('V:2026-Q4').dagen, post('V:2026-Q4').bedrag], [28, 308]);
+gelijk('Q4 te laat na betaaltermijn', post('V:2026-Q4').status, 'te_laat');
+gelijk('Q1 staat vooruit open', [post('V:2027-Q1').status, post('V:2027-Q1').vervaldatum], ['open', '2027-01-15']);
+doe('dag.zet', { datum: '2026-11-02', status: 'flex' });
+doe('dag.zet', { datum: '2026-12-07', status: 'flex' });
+gelijk('flex november achteraf', [post('F:2026-11').bedrag, post('F:2026-11').vervaldatum], [12.5, '2026-12-15']);
+is('lopende maand nog geen flexpost', !post('F:2026-12'));
+
+// ziek/afwezig
+is('ziek melden', doe('dag.ziek', { datum: '2026-11-03', ziek: true }).ok);
+gelijk('ziek telt standaard wel mee', post('V:2026-Q4').bedrag, 308);
+is('ziek: geen opvangdag', !D.isOpvangdag(d, '2026-11-03'));
+inst({ ziekBetaald: false });
+gelijk('ziek niet in rekening als dat zo is ingesteld', post('V:2026-Q4').bedrag, 297);
+doe('dag.ziek', { datum: '2026-11-03', ziek: false });
+is('herstel ruimt op', !('2026-11-03' in d.uitzonderingen));
+inst({});
+is('ziek op flexdag mag', doe('dag.ziek', { datum: '2026-11-02', ziek: true }).ok);
+gelijk('ziek op onbezette dag geweigerd', doe('dag.ziek', { datum: '2026-11-09', ziek: true }).status, 400);
+doe('dag.ziek', { datum: '2026-11-02', ziek: false });
+
+// betalen
+is('betaling vastleggen', doe('betaling.zet', { post: 'V:2026-Q4', betaald: true, datum: '2026-12-20', methode: 'Tikkie', notitie: 'kwartaal' }).ok);
+gelijk('dubbel betalen geweigerd', doe('betaling.zet', { post: 'V:2026-Q4', betaald: true }).status, 400);
+gelijk('onbekende post geweigerd', doe('betaling.zet', { post: 'V:2030-Q1', betaald: true }).status, 404);
+gelijk('toekomstige betaaldatum geweigerd', doe('betaling.zet', { post: 'F:2026-11', betaald: true, datum: '2027-01-01' }).status, 400);
+gelijk('onbekende methode geweigerd', doe('betaling.zet', { post: 'F:2026-11', betaald: true, methode: 'Bitcoin' }).status, 400);
+gelijk('datum, methode en notitie bewaard', post('V:2026-Q4').betaling, { datum: '2026-12-20', bedrag: 308, dagen: 28, methode: 'Tikkie', notitie: 'kwartaal' });
+inst({ tariefVast: 15, vanaf: '2026-11' });
+gelijk('betaald bedrag blijft na tariefwijziging', [post('V:2026-Q4').bedrag, post('V:2026-Q4').planning], [308, 420]);
+const o = D.openstaand(D.betaalposten(d, nu));
+gelijk('totaal openstaand en eerstvolgende', [o.eerstvolgende.id, o.bedrag], ['F:2026-11', (post('F:2026-11').bedrag * 100 + post('V:2027-Q1').bedrag * 100) / 100]);
+is('terugzetten op open', doe('betaling.zet', { post: 'V:2026-Q4', betaald: false }).ok && post('V:2026-Q4').status === 'te_laat');
+
+// tarief per ingangsmaand; eerste wijziging laat de maanden ervoor met rust
+const t = D.leegDagopvang(nu);
+t.instellingen.startdatum = '2026-11-01';
+doe('instellingen.opslaan', { instellingen: { ...vorm, tariefVast: 13, vanaf: '2027-01' } }, t);
+gelijk('tarief per ingangsmaand', [D.tariefVoor(t, '2026-12').vast, D.tariefVoor(t, '2027-02').vast], [11, 13]);
+
+// oude opslagvorm
+const oud = D.normaliseer({
+  instellingen: { opvang: 'Sophie', weekdagen: [1, 2, 3, 4], startdatum: '2026-11-01', tarieven: [{ vanaf: '2026-11', bedrag: 22.5 }] },
+  periodes: [], uitzonderingen: { '2026-12-24': false, '2026-12-25': true },
+  betalingen: { '2026-11': { datum: '2026-11-28', bedrag: 405, dagen: 18 } },
+}, nu);
+gelijk('oud: tarief wordt vast tarief', D.tariefVoor(oud, '2026-12'), { vast: 22.5, flex: 12.5 });
+gelijk('oud: uitzonderingen omgezet', oud.uitzonderingen, { '2026-12-24': 'vervallen', '2026-12-25': 'flex' });
+gelijk('oud: eigen weekdagen behouden', oud.instellingen.weekdagen, [1, 2, 3, 4]);
+gelijk('oud: betaalde maand blijft en telt niet dubbel', [post('2026-11', oud).bedrag, post('V:2026-Q4', oud).dagen], [405, 18]);
+
+// feestdagen
+const f27 = Object.fromEntries(D.feestdagen(2027).map((x) => [x.naam, x.van]));
+gelijk('feestdagen 2027', [f27['1e paasdag'], f27.Hemelvaartsdag, f27['2e pinksterdag'], f27.Koningsdag], ['2027-03-28', '2027-05-06', '2027-05-17', '2027-04-27']);
+doe('periode.feestdagen', { jaar: 2027 });
+const n = d.periodes.length;
+doe('periode.feestdagen', { jaar: 2027 });
+gelijk('feestdagen niet dubbel', d.periodes.length, n);
+is('periode verwijderen', doe('periode.verwijder', { id: d.periodes.at(-1).id }).ok && d.periodes.length === n - 1);
+
+const via = (await roep('dagopvang', { url: '/api/dagopvang?maand=2027-03' })).data;
+gelijk('dagopvang via API', [via.maand.maand, via.instellingen.weekdagen], ['2027-03', [2, 3, 4, 5]]);
+await roep('dagopvang', { body: { actie: 'periode.opslaan', periode: { naam: 'Zomer', van: '2027-07-01' } } });
+is('eigen sleutel "dagopvang", niets in boek-*', kv.has('dagopvang') && ![...kv.keys()].some((k) => k.startsWith('boek-')));
+const opvang = ICS.agendaBronnen({ agenda: L.leegLijst(), todo: L.leegLijst(), dagopvang: d }, nu).filter((e) => e.soort === 'opvang');
+is('agenda: opvang met breng- en haaltijd, niet op vervallen dagen', opvang.length > 0 && opvang.every((e) => e.begin === '08:00' && e.eind === '17:30') && !opvang.some((e) => e.datum === '2026-12-29'));
 
 // ---------- vaste lasten ----------
 for (const item of [{ naam: 'Huur', bedrag: '900,00', frequentie: 'maand', dag: 1 }, { naam: 'Verzekering', bedrag: 120, frequentie: 'jaar' }, { naam: 'Oud', bedrag: 50, frequentie: 'maand', einddatum: '2020-01-01' }]) {
