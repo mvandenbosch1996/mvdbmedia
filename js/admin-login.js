@@ -35,7 +35,7 @@ form.addEventListener('submit', async (e) => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ wachtwoord, turnstile: tsToken }),
     });
-    if (res.ok) { window.location.href = '/admin/factuur/'; return; }
+    if (res.ok) { window.location.href = '/admin/'; return; }
     let data = {};
     try { data = await res.json(); } catch {}
     if (res.status === 401) pwEl.setAttribute('aria-invalid', 'true');

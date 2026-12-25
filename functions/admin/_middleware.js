@@ -18,5 +18,9 @@ export async function onRequest(context) {
   if (!payload) {
     return Response.redirect(`${url.origin}/admin/login/`, 302);
   }
+  // Oude bladwijzers: het voormalige overzicht heet nu Facturen.
+  if (url.pathname === "/admin/overzicht" || url.pathname.startsWith("/admin/overzicht/")) {
+    return Response.redirect(`${url.origin}/admin/facturen/${url.search}`, 301);
+  }
   return next();
 }

@@ -7,13 +7,14 @@
     "doc": "docs"
   },
   "scripts": {
-    "check": "node scripts/check.mjs && node scripts/test-belasting.mjs",
+    "check": "node scripts/check.mjs && node scripts/test-belasting.mjs && node scripts/test-admin.mjs",
+    "check:admin-ui": "node scripts/ui-admin.mjs",
     "check:browser": "node scripts/csp-smoke.mjs",
     "check:boekhouding-ui": "node scripts/ui-boekhouding.mjs",
     "check:live": "node scripts/check-live.mjs",
     "build:sitemap": "node scripts/build-sitemap.mjs",
     "build:kennisbank": "node scripts/build-kennisbank.mjs",
-    "test": "node scripts/check.mjs && node scripts/test-belasting.mjs"
+    "test": "npm run check"
   },
   "keywords": [],
   "author": "",

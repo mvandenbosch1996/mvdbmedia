@@ -11,3 +11,7 @@
 /fotos/luchtfotos/IMG-20251109-WA0017.webp /fotos/drone-park.webp 301
 /fotos/luchtfotos/IMG-20251109-WA0019.webp /fotos/drone-kasteel.webp 301
 /fotos/luchtfotos/IMG-20251109-WA0012-800.webp /fotos/drone-fort-800.webp 301
+
+# Admin: overzicht heet nu Facturen (de function in functions/admin/_middleware.js doet hetzelfde)
+/admin/overzicht    /admin/facturen/   301
+/admin/overzicht/   /admin/facturen/   301

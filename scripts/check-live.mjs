@@ -75,6 +75,20 @@ check(bonGet.status === 401, `/api/bon zonder sessie → 401 (was ${bonGet.statu
 const bonPost = await get('/api/bon', { method: 'POST', headers: { 'Content-Type': 'application/pdf' }, body: '%PDF-1.4' });
 check(bonPost.status === 401, `POST /api/bon zonder sessie → 401 (was ${bonPost.status})`);
 
+// Beheer: nieuwe pagina's achter de sessie, API's en agenda-feed dicht zonder sessie/token
+for (const p of ['/admin/', '/admin/facturen/', '/admin/dagopvang/', '/admin/vaste-lasten/', '/admin/overzicht/']) {
+  const r = await get(p);
+  check(r.status === 302 && (r.headers.get('location') ?? '').includes('/admin/login'), `${p} zonder sessie → 302 login (was ${r.status})`);
+}
+for (const p of ['/api/documenten', '/api/todo', '/api/agenda', '/api/agenda?download=alles', '/api/dagopvang', '/api/vastelasten', '/api/agenda.ics', `/api/agenda.ics?token=${'0'.repeat(64)}`]) {
+  const r = await get(p);
+  check(r.status === 401, `${p.slice(0, 40)} zonder sessie/token → 401 (was ${r.status})`);
+}
+for (const p of ['/api/todo', '/api/agenda', '/api/dagopvang', '/api/vastelasten']) {
+  const r = await get(p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+  check(r.status === 401, `POST ${p} zonder sessie → 401 (was ${r.status})`);
+}
+
 // Redirects
 const idx = await get('/index.html');
 check(idx.status === 301 && new URL(idx.headers.get('location') ?? '', BASE).pathname === '/', '/index.html → 301 → /');

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <title>Dagopvang — MVDBmedia</title>
+  <link rel="preload" href="/fonts/bebas-neue-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/fonts/fonts.css">
+  <link rel="stylesheet" href="/admin/css/admin.css">
+</head>
+<body>
+  <a class="skip" href="#main">Naar de inhoud</a>
+  <header class="topbar">
+    <div class="logo">MVDB<span>media</span> · Dagopvang</div>
+    <nav class="hoofdnav" aria-label="Beheer">
+      <a href="/admin/">Dashboard</a>
+      <a href="/admin/facturen/">Facturen</a>
+      <a href="/admin/boekhouding/">Boekhouding</a>
+      <a href="/admin/dagopvang/" aria-current="page">Dagopvang</a>
+      <a href="/admin/vaste-lasten/">Vaste lasten</a>
+    </nav>
+    <div class="topacties">
+      <a class="btn btn-oranje" href="/admin/factuur/">Nieuw document</a>
+      <button class="btn btn-ghost" id="logout-knop" type="button">Uitloggen</button>
+    </div>
+  </header>
+
+  <main class="wrap" id="main">
+    <h1 class="vh">Dagopvang van Ziggy</h1>
+    <section class="kpis" id="kpi" aria-label="Kerncijfers"></section>
+    <div class="twee breed-links">
+      <section class="kaart" aria-labelledby="maand-titel">
+        <div class="kaart-kop">
+          <button class="btn btn-ghost btn-klein" type="button" id="vorige" aria-label="Vorige maand">&larr;</button>
+          <h2 id="maand-titel" aria-live="polite">Maand</h2>
+          <button class="btn btn-ghost btn-klein" type="button" id="volgende" aria-label="Volgende maand">&rarr;</button>
+        </div>
+        <div class="kalender-kop" aria-hidden="true"><span>Ma</span><span>Di</span><span>Wo</span><span>Do</span><span>Vr</span><span>Za</span><span>Zo</span></div>
+        <div class="kalender" id="kalender" role="group" aria-label="Opvangdagen, klik om aan of uit te zetten"></div>
+        <p class="hint">Klik op een dag om die aan of uit te zetten. Een stip betekent: afwijkend van het vaste weekpatroon.</p>
+      </section>
+      <section class="kaart" aria-labelledby="kw-titel">
+        <h2 id="kw-titel">Kwartaal</h2>
+        <ul class="lijst" id="kwartaal"></ul>
+      </section>
+    </div>
+    <form class="kaart" id="form-instellingen" autocomplete="off" aria-labelledby="inst-titel">
+      <h2 id="inst-titel">Planning en tarief</h2>
+      <fieldset class="weekdagen"><legend>Vaste dagen</legend>
+            <label class="vink"><input type="checkbox" name="weekdag" value="1"> Ma</label>
+            <label class="vink"><input type="checkbox" name="weekdag" value="2"> Di</label>
+            <label class="vink"><input type="checkbox" name="weekdag" value="3"> Wo</label>
+            <label class="vink"><input type="checkbox" name="weekdag" value="4"> Do</label>
+            <label class="vink"><input type="checkbox" name="weekdag" value="5"> Vr</label>
+            <label class="vink"><input type="checkbox" name="weekdag" value="6"> Za</label>
+            <label class="vink"><input type="checkbox" name="weekdag" value="7"> Zo</label>
+      </fieldset>
+      <div class="rij">
+        <div class="veld"><label for="in-opvang">Opvang bij</label><input type="text" id="in-opvang" maxlength="60" required></div>
+        <div class="veld"><label for="in-start">Planning geldt vanaf</label><input type="date" id="in-start" required></div>
+        <div class="veld"><label for="in-tarief">Dagtarief (€)</label><input type="number" id="in-tarief" min="0" max="1000" step="0.01" inputmode="decimal"></div>
+        <div class="veld"><label for="in-vanaf">Tarief geldt vanaf maand</label><input type="month" id="in-vanaf" required></div>
+      </div>
+      <p class="hint">Betaalde maanden houden het bedrag van het moment van betalen.</p>
+      <div class="acties"><button class="btn btn-oranje" type="submit">Opslaan</button></div>
+    </form>
+  </main>
+
+  <div class="melding" id="melding" role="status" aria-live="polite" hidden></div>
+  <script src="/admin/js/shell.js"></script>
+  <script src="/admin/js/dagopvang.js"></script>
+</body>
+</html>

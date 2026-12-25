@@ -57,3 +57,17 @@ Open `http://localhost:8788/admin/login/`.
 - Sessie: HMAC-gesigneerd token in een `HttpOnly; Secure; SameSite=Strict`-cookie, 7 dagen geldig.
 - `/admin/*` wordt server-side afgeschermd (`functions/admin/_middleware.js`) — niet te omzeilen client-side.
 - Login-pogingen: oplopende vertraging per IP (max 4 s) bij herhaald falen.
+
+## Beheer: pagina's en opslag
+
+| Route | Inhoud | KV-sleutel(s) in `FACTUREN` |
+|---|---|---|
+| `/admin/` | Dashboard: kerncijfers, to-do, agenda | `todo`, `agenda`, `agenda-token` |
+| `/admin/facturen/` | Facturen en offertes (voorheen `/admin/overzicht/`) | `doc-*` |
+| `/admin/boekhouding/` | Zakelijke boekhouding | `boek-<jaar>` |
+| `/admin/dagopvang/` | Planning, kosten en betaalstatus | `dagopvang` |
+| `/admin/vaste-lasten/` | Privé vaste lasten | `prive-vastelasten` |
+
+Agenda-feed voor de iPhone: `/api/agenda.ics?token=…` (link staat op het dashboard). "Nieuwe link" maakt de oude ongeldig.
+
+Testen: `npm run check`; UI: start `npx wrangler@4 pages dev . --port 8788 --kv FACTUREN --binding SESSION_SECRET=test-geheim` en draai `npm run check:admin-ui`.

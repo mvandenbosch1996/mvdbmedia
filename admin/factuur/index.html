@@ -96,6 +96,8 @@
       .pv-tot { width:100%; }
       .pv-meta-blok { flex-wrap:wrap; }
       input, select { min-width:0; }
+      .regel, .regelkop { grid-template-columns:16px minmax(0,1fr) 44px 70px 66px 22px; gap:4px; }
+      .regel input { min-width:0; width:100%; padding:7px 5px; }
     }
   </style>
 </head>
@@ -108,8 +110,9 @@
         <button class="btn btn-klein" id="toggle-offerte" type="button" style="border-radius:0;">Offerte</button>
       </div>
     </div>
-    <div style="display:flex; gap:10px;">
-      <a class="btn btn-ghost" href="/admin/overzicht/" style="text-decoration:none; display:inline-flex; align-items:center;">Overzicht</a>
+    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+      <a class="btn btn-ghost" href="/admin/" style="text-decoration:none; display:inline-flex; align-items:center;">Dashboard</a>
+      <a class="btn btn-ghost" href="/admin/facturen/" style="text-decoration:none; display:inline-flex; align-items:center;">Facturen</a>
       <a class="btn btn-ghost" href="/admin/boekhouding/" style="text-decoration:none; display:inline-flex; align-items:center;">Boekhouding</a>
       <button class="btn btn-ghost" id="omzet-knop" type="button" style="display:none;">Zet om naar factuur</button>
       <button class="btn btn-oranje" id="pdf-knop" type="button">Factuur genereren (PDF)</button>

@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <title>Dashboard — MVDBmedia</title>
+  <link rel="preload" href="/fonts/bebas-neue-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/fonts/fonts.css">
+  <link rel="stylesheet" href="/admin/css/admin.css">
+</head>
+<body>
+  <a class="skip" href="#main">Naar de inhoud</a>
+  <header class="topbar">
+    <div class="logo">MVDB<span>media</span> · Dashboard</div>
+    <nav class="hoofdnav" aria-label="Beheer">
+      <a href="/admin/" aria-current="page">Dashboard</a>
+      <a href="/admin/facturen/">Facturen</a>
+      <a href="/admin/boekhouding/">Boekhouding</a>
+      <a href="/admin/dagopvang/">Dagopvang</a>
+      <a href="/admin/vaste-lasten/">Vaste lasten</a>
+    </nav>
+    <div class="topacties">
+      <a class="btn btn-oranje" href="/admin/factuur/">Nieuw document</a>
+      <button class="btn btn-ghost" id="logout-knop" type="button">Uitloggen</button>
+    </div>
+  </header>
+
+  <main class="wrap" id="main">
+    <h1 class="vh">Dashboard</h1>
+    <section class="kpis" id="kpi" aria-label="Kerncijfers"></section>
+    <div class="twee">
+      <section class="kaart" aria-labelledby="todo-titel">
+        <div class="kaart-kop"><h2 id="todo-titel">Wat nog doen</h2><button class="btn btn-ghost btn-klein" type="button" id="wis-klaar" hidden>Wis afgeronde</button></div>
+        <form id="form-todo" class="inline-form" autocomplete="off">
+          <div class="veld groei"><label for="todo-tekst">Nieuwe taak</label><input type="text" id="todo-tekst" maxlength="200" required></div>
+          <div class="veld"><label for="todo-datum">Uiterlijk</label><input type="date" id="todo-datum"></div>
+          <button class="btn btn-oranje" type="submit">Toevoegen</button>
+        </form>
+        <ul class="lijst" id="todo-lijst"></ul>
+      </section>
+
+      <section class="kaart" aria-labelledby="agenda-titel">
+        <div class="kaart-kop"><h2 id="agenda-titel">Agenda</h2><button class="btn btn-ghost btn-klein" type="button" id="nieuw-afspraak" aria-expanded="false" aria-controls="form-agenda">+ Afspraak</button></div>
+        <form id="form-agenda" class="subkaart" hidden autocomplete="off">
+          <input type="hidden" id="ag-id">
+          <div class="veld"><label for="ag-titel">Titel</label><input type="text" id="ag-titel" maxlength="120" required></div>
+          <div class="rij">
+            <div class="veld"><label for="ag-datum">Datum</label><input type="date" id="ag-datum" required></div>
+            <div class="veld"><label for="ag-begin">Van (leeg = hele dag)</label><input type="time" id="ag-begin"></div>
+            <div class="veld"><label for="ag-eind">Tot</label><input type="time" id="ag-eind"></div>
+          </div>
+          <div class="veld"><label for="ag-locatie">Locatie</label><input type="text" id="ag-locatie" maxlength="120"></div>
+          <div class="veld"><label for="ag-notitie">Notitie</label><input type="text" id="ag-notitie" maxlength="500"></div>
+          <div class="acties"><button class="btn btn-oranje" type="submit">Opslaan</button><button class="btn btn-ghost" type="button" id="ag-annuleer">Annuleren</button></div>
+        </form>
+        <ul class="lijst" id="agenda-lijst"></ul>
+      </section>
+    </div>
+
+    <section class="kaart" aria-labelledby="feed-titel">
+      <h2 id="feed-titel">Op je iPhone</h2>
+      <p class="hint">Abonneer Apple Agenda op de feed: afspraken, to-do's met datum, opvangdagen en btw-deadlines verschijnen vanzelf. Deel de link niet; wie hem heeft, kan de agenda lezen.</p>
+      <div class="inline-form">
+        <div class="veld groei"><label for="feed-url">Feed-link</label><input type="text" id="feed-url" readonly></div>
+        <a class="btn btn-oranje" id="feed-abonneer" href="/admin/">Abonneer</a>
+        <button class="btn btn-ghost" type="button" id="feed-kopieer">Kopieer</button>
+        <a class="btn btn-ghost" href="/api/agenda?download=alles">Download .ics</a>
+        <button class="btn btn-ghost" type="button" id="feed-vernieuw">Nieuwe link</button>
+      </div>
+    </section>
+  </main>
+
+  <div class="melding" id="melding" role="status" aria-live="polite" hidden></div>
+  <script src="/admin/js/belasting.js"></script>
+  <script src="/admin/js/boek-tools.js"></script>
+  <script src="/admin/js/shell.js"></script>
+  <script src="/admin/js/dashboard.js"></script>
+</body>
+</html>

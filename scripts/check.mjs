@@ -98,6 +98,8 @@ function resolvesToTarget(p) {
   const clean = decodeURIComponent(p.replace(/\/$/, '')) || '/';
   if (clean === '/') return 'index.html';
   const rel = clean.slice(1);
+  // API-routes zijn Pages Functions: /api/x hoort bij functions/api/x.js.
+  if (rel.startsWith('api/') && exists(`functions/${rel}.js`)) return `functions/${rel}.js`;
   for (const cand of [rel, `${rel}.html`, `${rel}/index.html`]) {
     if (exists(cand) && fs.statSync(path.join(ROOT, cand)).isFile()) return cand;
   }

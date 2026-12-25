@@ -85,7 +85,7 @@ function laadConcept() {
 }
 
 // ===================== BEREKENING =====================
-// synced met bereken() in admin/overzicht/index.html — bij wijziging beide bijwerken.
+// synced met bereken() in admin/js/facturen.js — bij wijziging beide bijwerken.
 function bereken() {
   const subtotaal = state.regels.reduce((s, r) => s + ((Number(r.aantal)||0) * (Number(r.stukprijs)||0)), 0);
   let kortingBedrag = 0;
@@ -608,7 +608,7 @@ function init() {
   document.getElementById("omzet-knop").addEventListener("click", zetOmNaarFactuur);
   pasModusToe();
 
-  // Deeplink vanuit het overzicht: /admin/factuur?doc=<nummer> opent dat document.
+  // Deeplink vanuit de facturenlijst: /admin/factuur?doc=<nummer> opent dat document.
   const docParam = new URLSearchParams(location.search).get("doc");
   if (docParam) {
     laadDocument(docParam).then((res) => {
