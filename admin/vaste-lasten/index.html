@@ -39,15 +39,16 @@
           <datalist id="categorieen"><option value="Wonen"></option><option value="Verzekering"></option><option value="Vervoer"></option><option value="Abonnement"></option><option value="Huisdier"></option></datalist></div>
         <div class="veld"><label for="vl-bedrag">Bedrag (€)</label><input type="number" id="vl-bedrag" min="0.01" step="0.01" inputmode="decimal" required></div>
         <div class="veld"><label for="vl-frequentie">Per</label><select id="vl-frequentie"><option value="maand">Maand</option><option value="kwartaal">Kwartaal</option><option value="halfjaar">Halfjaar</option><option value="jaar">Jaar</option></select></div>
-        <div class="veld"><label for="vl-dag">Incassodag</label><input type="number" id="vl-dag" min="1" max="31" inputmode="numeric"></div>
+        <div class="veld"><label for="vl-incasso">Incassodatum</label><input type="date" id="vl-incasso" aria-describedby="vl-incasso-uitleg"></div>
         <div class="veld"><label for="vl-eind">Loopt tot (optioneel)</label><input type="date" id="vl-eind"></div>
       </div>
+      <p class="hint" id="vl-incasso-uitleg">Incassodatum is niet verplicht: kies één dag waarop het wordt afgeschreven. De volgende data rekent de pagina zelf uit.</p>
       <div class="acties"><button class="btn btn-oranje" type="submit">Opslaan</button><button class="btn btn-ghost" type="button" id="vl-annuleer" hidden>Annuleren</button></div>
     </form>
     <div class="kaart tabelkaart">
       <table class="stapel">
         <caption class="vh">Privé vaste lasten</caption>
-        <thead><tr><th scope="col">Naam</th><th scope="col">Categorie</th><th scope="col">Incasso</th><th scope="col" class="r">Bedrag</th><th scope="col" class="r">Per maand</th><th scope="col"><span class="vh">Acties</span></th></tr></thead>
+        <thead><tr><th scope="col">Naam</th><th scope="col">Categorie</th><th scope="col">Volgende incasso</th><th scope="col" class="r">Bedrag</th><th scope="col" class="r">Per maand</th><th scope="col"><span class="vh">Acties</span></th></tr></thead>
         <tbody id="tbody"></tbody>
       </table>
       <p class="leeg" id="leeg" hidden>Nog geen vaste lasten.</p>

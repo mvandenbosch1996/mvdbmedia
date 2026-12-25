@@ -159,11 +159,18 @@ const opvang = ICS.agendaBronnen({ agenda: L.leegLijst(), todo: L.leegLijst(), d
 is('agenda: opvang met breng- en haaltijd, niet op vervallen dagen', opvang.length > 0 && opvang.every((e) => e.begin === '08:00' && e.eind === '17:30') && !opvang.some((e) => e.datum === '2026-12-29'));
 
 // ---------- vaste lasten ----------
-for (const item of [{ naam: 'Huur', bedrag: '900,00', frequentie: 'maand', dag: 1 }, { naam: 'Verzekering', bedrag: 120, frequentie: 'jaar' }, { naam: 'Oud', bedrag: 50, frequentie: 'maand', einddatum: '2020-01-01' }]) {
+for (const item of [{ naam: 'Huur', bedrag: '900,00', frequentie: 'maand', incasso: '2026-01-01' }, { naam: 'Verzekering', bedrag: 120, frequentie: 'jaar' }, { naam: 'Oud', bedrag: 50, frequentie: 'maand', einddatum: '2020-01-01' }]) {
   gelijk(`vaste last ${item.naam}`, (await roep('vastelasten', { body: { actie: 'opslaan', item } })).status, 200);
 }
 const vl = (await roep('vastelasten')).data;
 gelijk('totaal per maand / jaar, gestopte post telt niet', [vl.totaal.perMaand, vl.totaal.perJaar, vl.totaal.aantal], [910, 10920, 2]);
+const volgende = (incasso, frequentie, op, einddatum = '') => L.volgendeIncasso({ incasso, frequentie, einddatum }, new Date(`${op}T12:00:00Z`));
+gelijk('incasso in de toekomst blijft staan', volgende('2027-03-15', 'jaar', '2026-12-25'), '2027-03-15');
+gelijk('incasso vandaag telt nog', volgende('2026-11-25', 'maand', '2026-12-25'), '2026-12-25');
+gelijk('kwartaal schuift door', volgende('2026-02-10', 'kwartaal', '2026-12-25'), '2027-02-10');
+gelijk('31e valt op maandeinde en komt daarna terug', [volgende('2027-01-31', 'maand', '2027-02-01'), volgende('2027-01-31', 'maand', '2027-03-01')], ['2027-02-28', '2027-03-31']);
+gelijk('geen incasso na einddatum', volgende('2026-01-01', 'maand', '2026-12-25', '2026-12-31'), '');
+gelijk('ongeldige incassodatum', (await roep('vastelasten', { body: { actie: 'opslaan', item: { naam: 'x', bedrag: 1, frequentie: 'maand', incasso: '2027-02-30' } } })).status, 400);
 gelijk('onbekende frequentie', (await roep('vastelasten', { body: { actie: 'opslaan', item: { naam: 'x', bedrag: 1, frequentie: 'toString' } } })).status, 400);
 is('eigen sleutel, niets in boek-*', kv.has('prive-vastelasten') && ![...kv.keys()].some((k) => k.startsWith('boek-')));
 

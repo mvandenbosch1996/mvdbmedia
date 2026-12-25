@@ -62,8 +62,10 @@ for (const breedte of [1440, 390]) {
   let p = await open('/admin/vaste-lasten/', breedte);
   await p.page.type('#vl-naam', `Huur ${breedte}`);
   await p.page.type('#vl-bedrag', '900');
+  await p.page.$eval('#vl-incasso', (e) => { e.value = '2099-03-15'; });
   await p.page.click('#form-last [type=submit]');
   await bevat(p.page, '#tbody', `Huur ${breedte}`);
+  await bevat(p.page, '#tbody', '2099');
   await controleer(p, `vaste-lasten-${breedte}`);
   await p.page.close();
 

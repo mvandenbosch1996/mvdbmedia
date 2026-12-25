@@ -3,7 +3,7 @@
   "use strict";
   const { $, esc, euro, datumNl, vandaag, verzoek, stuur, probeer, zetHtml, kpi } = window.Beheer;
   const MAANDEN = { maand: 1, kwartaal: 3, halfjaar: 6, jaar: 12 };
-  const VELDEN = { id: "vl-id", naam: "vl-naam", categorie: "vl-categorie", bedrag: "vl-bedrag", frequentie: "vl-frequentie", dag: "vl-dag", einddatum: "vl-eind" };
+  const VELDEN = { id: "vl-id", naam: "vl-naam", categorie: "vl-categorie", bedrag: "vl-bedrag", frequentie: "vl-frequentie", incasso: "vl-incasso", einddatum: "vl-eind" };
   let items = [];
 
   function render(totaal) {
@@ -22,7 +22,7 @@
     zetHtml($("tbody"), items.slice().sort((a, b) => a.categorie.localeCompare(b.categorie, "nl") || a.naam.localeCompare(b.naam, "nl")).map((x) =>
       `<tr><td data-label="Naam"><span>${esc(x.naam)}${actief(x) ? "" : ' <span class="badge">Gestopt</span>'}</span></td>` +
       `<td data-label="Categorie">${esc(x.categorie)}</td>` +
-      `<td data-label="Incasso">${x.dag ? "dag " + x.dag : "—"}${x.einddatum ? " · tot " + datumNl(x.einddatum) : ""}</td>` +
+      `<td data-label="Volgende incasso">${x.volgende ? datumNl(x.volgende) : "—"}${x.einddatum ? " · tot " + datumNl(x.einddatum) : ""}</td>` +
       `<td data-label="Bedrag" class="r">${euro(x.bedrag)} / ${x.frequentie}</td>` +
       `<td data-label="Per maand" class="r">${actief(x) ? euro(x.bedrag / MAANDEN[x.frequentie]) : "—"}</td>` +
       `<td class="r"><span class="acties"><button class="btn btn-ghost btn-klein" type="button" data-wijzig="${x.id}" data-f="e-${x.id}" aria-label="Wijzig ${esc(x.naam)}">Wijzig</button>` +

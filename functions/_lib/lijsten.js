@@ -38,11 +38,25 @@ export function pasVasteLastenToe(data, actie, body) {
   const bedrag = parseBedrag(i.bedrag);
   if (bedrag === null || Number.isNaN(bedrag) || bedrag <= 0) return fout("Ongeldig bedrag.");
   if (!Object.hasOwn(FREQUENTIES, i.frequentie)) return fout("Ongeldige frequentie.");
-  const dag = i.dag === "" || i.dag == null ? null : Number(i.dag);
-  if (dag !== null && (!Number.isInteger(dag) || dag < 1 || dag > 31)) return fout("Incassodag moet 1 t/m 31 zijn.");
+  const incasso = tekst(i.incasso, 10);
+  if (incasso && !geldigeDatum(incasso)) return fout("Ongeldige incassodatum.");
   const einddatum = tekst(i.einddatum, 10);
   if (einddatum && !geldigeDatum(einddatum)) return fout("Ongeldige einddatum.");
-  return upsert(data, tekst(i.id, 60), { naam, categorie: tekst(i.categorie, 40) || "Overig", bedrag, frequentie: i.frequentie, dag, einddatum });
+  return upsert(data, tekst(i.id, 60), { naam, categorie: tekst(i.categorie, 40) || "Overig", bedrag, frequentie: i.frequentie, incasso, einddatum });
+}
+
+// Eerstvolgende afschrijving vanaf vandaag, doorgerekend vanuit één bekende incassodatum.
+// Een dag die niet bestaat (31 februari) wordt de laatste dag van die maand.
+export function volgendeIncasso(item, nu = new Date()) {
+  if (!item.incasso) return "";
+  const vanaf = vandaag(nu);
+  const [jaar, maand, dag] = item.incasso.split("-").map(Number);
+  let datum = item.incasso;
+  for (let n = FREQUENTIES[item.frequentie]; datum < vanaf; n += FREQUENTIES[item.frequentie]) {
+    const laatste = new Date(Date.UTC(jaar, maand + n, 0)).getUTCDate();
+    datum = new Date(Date.UTC(jaar, maand - 1 + n, Math.min(dag, laatste))).toISOString().slice(0, 10);
+  }
+  return item.einddatum && datum > item.einddatum ? "" : datum;
 }
 
 export function vasteLastenTotaal(data, nu = new Date()) {
