@@ -37,3 +37,6 @@ _wrangler*.log
 .playwright-mcp/
 _live-check.mjs
 fotos/Nesaclinics-Fitplan foto's/
+
+# Wegwerpbestand van scripts/ui-boekhouding.mjs
+ui-test-bon.pdf
