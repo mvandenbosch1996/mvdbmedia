@@ -9,40 +9,48 @@
   <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/fonts/fonts.css">
   <link rel="stylesheet" href="/admin/css/admin.css">
+  <link rel="stylesheet" href="/admin/css/dashboard.css">
 </head>
 <body>
   <a class="skip" href="#main">Naar de inhoud</a>
-  <header class="topbar">
-    <div class="logo">MVDB<span>media</span> · Dashboard</div>
-    <nav class="hoofdnav" aria-label="Beheer">
-      <a href="/admin/" aria-current="page">Dashboard</a>
-      <a href="/admin/facturen/">Facturen</a>
-      <a href="/admin/boekhouding/">Boekhouding</a>
-      <a href="/admin/dagopvang/">Dagopvang</a>
-      <a href="/admin/vaste-lasten/">Vaste lasten</a>
-    </nav>
-    <div class="topacties">
-      <a class="btn btn-oranje" href="/admin/factuur/">Nieuw document</a>
-      <button class="btn btn-ghost" id="logout-knop" type="button">Uitloggen</button>
-    </div>
-  </header>
+  <header class="zijbalk" id="zijbalk" data-pagina="dashboard"></header>
 
   <main class="wrap" id="main">
-    <h1 class="vh">Dashboard</h1>
-    <section class="kpis" id="kpi" aria-label="Kerncijfers"></section>
-    <div class="twee">
-      <section class="kaart" aria-labelledby="todo-titel">
-        <div class="kaart-kop"><h2 id="todo-titel">Wat nog doen</h2><button class="btn btn-ghost btn-klein" type="button" id="wis-klaar" hidden>Wis afgeronde</button></div>
-        <form id="form-todo" class="inline-form" autocomplete="off">
-          <div class="veld groei"><label for="todo-tekst">Nieuwe taak</label><input type="text" id="todo-tekst" maxlength="200" required></div>
-          <div class="veld"><label for="todo-datum">Uiterlijk</label><input type="date" id="todo-datum"></div>
-          <button class="btn btn-oranje" type="submit">Toevoegen</button>
-        </form>
-        <ul class="lijst" id="todo-lijst"></ul>
-      </section>
+    <section class="held" aria-label="Vandaag">
+      <div class="groet">
+        <h1 id="groet">Welkom</h1>
+        <p id="groet-tekst"></p>
+        <div class="snel" id="snel"></div>
+      </div>
+      <div class="let">
+        <h2 id="let-titel">Dit vraagt aandacht</h2>
+        <ul id="aandacht" aria-labelledby="let-titel"></ul>
+      </div>
+    </section>
 
+    <section class="kpis" id="kpi" aria-label="Kerncijfers"></section>
+
+    <div class="twee breed-links gelijk">
+      <section class="kaart" aria-labelledby="grafiek-titel">
+        <div class="kaart-kop"><h2 id="grafiek-titel">Omzet en kosten</h2><div class="jaren" id="jaren" role="group" aria-label="Boekjaar voor omzet, winst en grafiek"></div></div>
+        <ul class="sleutel"><li class="s-omzet">Omzet</li><li class="s-kosten">Kosten</li></ul>
+        <div class="grafiek" id="grafiek"></div>
+        <p class="hint" id="grafiek-noot" hidden></p>
+        <details class="uitklap"><summary>Cijfers per maand</summary>
+          <table class="maanden"><caption class="vh">Omzet, kosten en winst per maand, excl. btw</caption>
+            <thead><tr><th scope="col">Maand</th><th scope="col" class="r">Omzet</th><th scope="col" class="r">Kosten</th><th scope="col" class="r">Winst</th></tr></thead>
+            <tbody id="maanden"></tbody></table>
+        </details>
+      </section>
+      <section class="kaart" aria-labelledby="pot-titel">
+        <div class="kaart-kop"><h2 id="pot-titel">Btw-potje</h2><a class="meer" href="/admin/boekhouding/">Boekhouding</a></div>
+        <div id="pot"></div>
+      </section>
+    </div>
+
+    <div class="twee">
       <section class="kaart" aria-labelledby="agenda-titel">
-        <div class="kaart-kop"><h2 id="agenda-titel">Agenda</h2><button class="btn btn-ghost btn-klein" type="button" id="nieuw-afspraak" aria-expanded="false" aria-controls="form-agenda">+ Afspraak</button></div>
+        <div class="kaart-kop"><h2 id="agenda-titel">Deze week</h2><button class="btn btn-ghost btn-klein" type="button" id="nieuw-afspraak" aria-expanded="false" aria-controls="form-agenda">+ Afspraak</button></div>
         <form id="form-agenda" class="subkaart" hidden autocomplete="off">
           <input type="hidden" id="ag-id">
           <div class="veld"><label for="ag-titel">Titel</label><input type="text" id="ag-titel" maxlength="120" required></div>
@@ -55,12 +63,29 @@
           <div class="veld"><label for="ag-notitie">Notitie</label><input type="text" id="ag-notitie" maxlength="500"></div>
           <div class="acties"><button class="btn btn-oranje" type="submit">Opslaan</button><button class="btn btn-ghost" type="button" id="ag-annuleer">Annuleren</button></div>
         </form>
-        <ul class="lijst" id="agenda-lijst"></ul>
+        <div class="weekstrook" id="weekstrook" aria-hidden="true"></div>
+        <div id="agenda-lijst"></div>
       </section>
+
+      <div class="stapel-kol">
+        <section class="kaart" aria-labelledby="todo-titel">
+          <div class="kaart-kop"><h2 id="todo-titel">Wat nog doen</h2><button class="btn btn-ghost btn-klein" type="button" id="wis-klaar" hidden>Wis afgeronde</button></div>
+          <form id="form-todo" class="inline-form" autocomplete="off">
+            <div class="veld groei"><label for="todo-tekst">Nieuwe taak</label><input type="text" id="todo-tekst" maxlength="200" required></div>
+            <div class="veld"><label for="todo-datum">Uiterlijk</label><input type="date" id="todo-datum"></div>
+            <button class="btn btn-oranje" type="submit">Toevoegen</button>
+          </form>
+          <ul class="lijst" id="todo-lijst"></ul>
+        </section>
+        <section class="kaart" aria-labelledby="docs-titel">
+          <div class="kaart-kop"><div><h2 id="docs-titel">Laatste documenten</h2><p class="hint" id="docs-telling"></p></div><a class="meer" href="/admin/facturen/">Alles bekijken</a></div>
+          <ul class="docs" id="docs"></ul>
+        </section>
+      </div>
     </div>
 
-    <section class="kaart" aria-labelledby="feed-titel">
-      <h2 id="feed-titel">Op je iPhone</h2>
+    <details class="kaart uitklap feed">
+      <summary><h2 id="feed-titel">Agenda op je iPhone</h2></summary>
       <p class="hint">Abonneer Apple Agenda op de feed: afspraken, to-do's met datum, opvangdagen en btw-deadlines verschijnen vanzelf. Deel de link niet; wie hem heeft, kan de agenda lezen.</p>
       <div class="inline-form">
         <div class="veld groei"><label for="feed-url">Feed-link</label><input type="text" id="feed-url" readonly></div>
@@ -69,13 +94,15 @@
         <a class="btn btn-ghost" href="/api/agenda?download=alles">Download .ics</a>
         <button class="btn btn-ghost" type="button" id="feed-vernieuw">Nieuwe link</button>
       </div>
-    </section>
+    </details>
   </main>
 
   <div class="melding" id="melding" role="status" aria-live="polite" hidden></div>
   <script src="/admin/js/belasting.js"></script>
   <script src="/admin/js/boek-tools.js"></script>
   <script src="/admin/js/shell.js"></script>
+  <script src="/admin/js/dashboard-data.js"></script>
+  <script src="/admin/js/grafiek.js"></script>
   <script src="/admin/js/dashboard.js"></script>
 </body>
 </html>

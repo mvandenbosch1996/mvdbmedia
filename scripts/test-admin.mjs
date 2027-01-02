@@ -221,5 +221,35 @@ gelijk('oud token werkt niet meer', (await roep('agenda.ics', { url: `/api/agend
 const btw = ICS.agendaBronnen({ agenda: L.leegLijst(), todo: L.leegLijst(), dagopvang: d }, nu).filter((e) => e.soort === 'btw').map((e) => e.datum);
 gelijk('btw-deadlines rond kerst 2026', btw, ['2027-01-31', '2027-04-30']);
 
-console.log(fouten ? `\n${fouten} test(s) mislukt` : '✓ beheer-tests (dagopvang, vaste lasten, to-do, agenda): geen fouten');
+// ---------- dashboard-blokken ----------
+const { createRequire } = await import('node:module');
+const DB = createRequire(import.meta.url)('../admin/js/dashboard-data.js');
+const boek = (jaar, velden = {}) => ({ jaar, omzet: [], kosten: [], aangiften: {}, instellingen: { startdatum: jaar === 2026 ? '2026-06-15' : `${jaar}-01-01` }, ...velden });
+const omz = (datum, netto) => ({ datum, netto, tarief: 21, kwartaal: Math.ceil(Number(datum.slice(5, 7)) / 3) });
+const b26 = boek(2026, { omzet: [omz('2026-08-01', 1000), omz('2026-11-01', 2000)], kosten: [{ datum: '2026-06-20', netto: 100, btw: 21, kwartaal: 2 }], aangiften: { 2: { voldaan: true }, 3: { ingediend: true } } });
+gelijk('januari zonder boekingen toont vorig jaar', DB.standaardJaar({ 2026: b26, 2027: boek(2027) }, '2027-01-02'), 2026);
+gelijk('eerste boeking schakelt naar het lopende jaar', DB.standaardJaar({ 2026: b26, 2027: boek(2027, { omzet: [omz('2027-01-05', 1)] }) }, '2027-01-06'), 2027);
+gelijk('helemaal leeg toont het lopende jaar', DB.standaardJaar({ 2026: boek(2026), 2027: boek(2027) }, '2027-01-02'), 2027);
+const pot = DB.btwPot({ 2026: b26, 2027: boek(2027) }, '2027-01-02');
+gelijk('potje telt open en ingediend-onbetaald, niet voldaan', [pot.teBetalen, pot.terug], [630, 0]);
+gelijk('alleen Q4 moet nog aangegeven', pot.kwartalen.filter((k) => k.moet).map((k) => [k.jaar, k.kwartaal]), [[2026, 4]]);
+is('kwartaal van voor de start telt niet', !pot.kwartalen.some((k) => k.kwartaal === 1));
+gelijk('laatste dag van het kwartaal is nog niet afgelopen', DB.btwPot({ 2026: b26 }, '2026-12-31').kwartalen.at(-1).moet, false);
+gelijk('ook zonder omzet moet de aangifte weg', DB.btwPot({ 2026: boek(2026) }, '2026-10-01').kwartalen.map((k) => [k.kwartaal, k.moet]), [[2, true], [3, true]]);
+const punten = DB.aandacht({
+  pot, docs: [{ type: 'offerte', datum: '2026-12-10', t: 5 }, { type: 'offerte', datum: '2026-12-01', omgezet_naar: '1', t: 9 }, { type: 'factuur', datum: '2026-12-02', t: 7 }], totaalVan: (x) => x.t,
+  opvang: { bedrag: 50, aantal: 1, eerstvolgende: { status: 'te_laat', vervaldatum: '2027-01-01', type: 'vast', periode: '2027-Q1' } },
+  todos: [{ tekst: 'a', deadline: '2026-12-30' }, { tekst: 'b', deadline: '2026-12-29', klaar: true }, { tekst: 'c', deadline: '2027-01-02' }, { tekst: 'd' }],
+}, '2027-01-02');
+gelijk('aandacht: te laat eerst, offertes onderaan', punten.map((p) => [p.soort, p.laat]), [['btw-betalen', true], ['taken', true], ['opvang', true], ['aangifte', false], ['offertes', false]]);
+gelijk('aandacht: omgezette offerte telt niet mee', [punten.at(-1).aantal, punten.at(-1).bedrag], [1, 5]);
+gelijk('aandacht: niets open is leeg', DB.aandacht({ pot: { kwartalen: [] }, docs: [], todos: [], opvang: { eerstvolgende: null }, totaalVan: () => 0 }, '2027-01-02'), []);
+const plan = DB.planning(
+  [{ id: 'o1', soort: 'opvang', datum: '2027-01-08' }, { id: 'o2', soort: 'opvang', datum: '2027-01-09' }, { id: 'a0', soort: 'afspraak', datum: '2027-01-01' }, { id: 'a1', soort: 'afspraak', datum: '2027-01-08' }, { id: 'a2', soort: 'afspraak', datum: '2027-03-01' }],
+  [{ id: 'h', type: 'last', naam: 'Huur', bedrag: 900, volgende: '2027-01-04' }, { id: 's', type: 'inkomst', naam: 'Salaris', bedrag: 1, volgende: '2027-01-25' }, { id: 'x', type: 'last', naam: 'Zonder datum', bedrag: 1, volgende: '' }], '2027-01-02');
+gelijk('week loopt zeven dagen', [plan.dagen[0], plan.dagen.at(-1), plan.dagen.length], ['2027-01-02', '2027-01-08', 7]);
+gelijk('week per dag op volgorde, met afschrijving', plan.week.map((g) => [g.datum, g.items.map((e) => e.id)]), [['2027-01-04', ['last-h']], ['2027-01-08', ['o1', 'a1']]]);
+gelijk('later zonder opvang', plan.later.map((g) => g.items.map((e) => e.id)), [['a2']]);
+
+console.log(fouten ? `\n${fouten} test(s) mislukt` : '✓ beheer-tests (dagopvang, vaste lasten, to-do, agenda, dashboard): geen fouten');
 process.exit(fouten ? 1 : 0);

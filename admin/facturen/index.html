@@ -12,23 +12,10 @@
 </head>
 <body>
   <a class="skip" href="#main">Naar de inhoud</a>
-  <header class="topbar">
-    <div class="logo">MVDB<span>media</span> · Facturen</div>
-    <nav class="hoofdnav" aria-label="Beheer">
-      <a href="/admin/">Dashboard</a>
-      <a href="/admin/facturen/" aria-current="page">Facturen</a>
-      <a href="/admin/boekhouding/">Boekhouding</a>
-      <a href="/admin/dagopvang/">Dagopvang</a>
-      <a href="/admin/vaste-lasten/">Vaste lasten</a>
-    </nav>
-    <div class="topacties">
-      <a class="btn btn-oranje" href="/admin/factuur/">Nieuw document</a>
-      <button class="btn btn-ghost" id="logout-knop" type="button">Uitloggen</button>
-    </div>
-  </header>
+  <header class="zijbalk" id="zijbalk" data-pagina="facturen"></header>
 
   <main class="wrap" id="main">
-    <h1 class="vh">Facturen en offertes</h1>
+    <h1 class="paginakop">Facturen en offertes</h1>
     <div class="chips" role="group" aria-label="Filter op soort">
       <button class="chip" data-filter="alle" type="button" aria-pressed="true">Alle</button>
       <button class="chip" data-filter="factuur" type="button" aria-pressed="false">Facturen</button>

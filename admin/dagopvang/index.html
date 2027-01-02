@@ -13,23 +13,10 @@
 </head>
 <body>
   <a class="skip" href="#main">Naar de inhoud</a>
-  <header class="topbar">
-    <div class="logo">MVDB<span>media</span> · Dagopvang</div>
-    <nav class="hoofdnav" aria-label="Beheer">
-      <a href="/admin/">Dashboard</a>
-      <a href="/admin/facturen/">Facturen</a>
-      <a href="/admin/boekhouding/">Boekhouding</a>
-      <a href="/admin/dagopvang/" aria-current="page">Dagopvang</a>
-      <a href="/admin/vaste-lasten/">Vaste lasten</a>
-    </nav>
-    <div class="topacties">
-      <a class="btn btn-oranje" href="/admin/factuur/">Nieuw document</a>
-      <button class="btn btn-ghost" id="logout-knop" type="button">Uitloggen</button>
-    </div>
-  </header>
+  <header class="zijbalk" id="zijbalk" data-pagina="dagopvang"></header>
 
   <main class="wrap opvang" id="main">
-    <h1 class="vh">Dagopvang van Ziggy</h1>
+    <h1 class="paginakop">Dagopvang van Ziggy</h1>
     <div class="tabs" role="tablist" aria-label="Onderdelen van dagopvang">
       <button type="button" role="tab" id="tab-overzicht" aria-controls="paneel-overzicht" aria-selected="true" tabindex="0" data-tab="overzicht">Overzicht</button>
       <button type="button" role="tab" id="tab-kalender" aria-controls="paneel-kalender" aria-selected="false" tabindex="-1" data-tab="kalender">Kalender &amp; boeken</button>

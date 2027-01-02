@@ -1,4 +1,4 @@
-/* Dagopvang: indeling naar de Marnehof-opzet, in de donkere huisstijl met oranje accenten. */
+/* Dagopvang: indeling naar de Marnehof-opzet, in avondblauw met oranje accenten. */
 .opvang { max-width:980px; }
 .opvang h2 { font-size:1.6rem; }
 .paneel { display:flex; flex-direction:column; gap:20px; }
@@ -43,7 +43,7 @@
 .dag.s-vakantie small { background:#e8be5a; color:#000; }
 .opvang .dag.s-weg { color:var(--muted); border-style:dashed; border-color:var(--border-light); }
 .dag.s-weg small { background:var(--border-light); color:var(--text); }
-.opvang .dag.s-dicht, .stip.s-dicht { background:repeating-linear-gradient(135deg, #1d1d1d 0 4px, #141414 4px 8px); color:var(--dim); }
+.opvang .dag.s-dicht, .stip.s-dicht { background:repeating-linear-gradient(135deg, #22303c 0 4px, #182530 4px 8px); color:var(--dim); }
 .opvang .dag.ziek { background:rgba(255,107,107,0.14); border:1px solid var(--rood); color:var(--rood); }
 .dag.ziek small { background:var(--rood); color:#000; }
 /* Voorbije dagen rustiger, met behoud van leesbaarheid. */
@@ -63,23 +63,23 @@
 
 .groot { align-self:flex-start; padding:13px 20px; border-radius:12px; font-size:0.9rem; white-space:normal; }
 .nu { display:flex; flex-direction:column; align-items:flex-start; gap:10px; border-radius:22px; padding:24px; border:1px solid rgba(255,140,0,0.4);
-      background:radial-gradient(320px 200px at 100% 0, rgba(255,140,0,0.3), transparent 70%), linear-gradient(160deg,#2b1d0c,#181410);
+      background:radial-gradient(320px 200px at 100% 0, rgba(255,140,0,0.3), transparent 70%), linear-gradient(160deg,#3d3122,#25303a);
       box-shadow:0 18px 36px -20px rgba(255,140,0,0.45), 0 2px 8px rgba(0,0,0,0.5); }
 .opvang .nu h3 { font-size:1.05rem; }
 .nu .bedrag { font-family:var(--font-display); font-size:2.8rem; line-height:1.1; letter-spacing:0.02em; }
 .nu .envelop { background:rgba(255,255,255,0.06); border-radius:14px; padding:14px 16px; font-size:0.86rem; }
 .nu .pil { background:rgba(255,255,255,0.1); color:var(--text); }
 
-.post { background:linear-gradient(165deg,#1b1b1b,#141414); border:1px solid var(--border); border-radius:20px; padding:8px 20px 18px; display:flex; flex-direction:column; gap:12px; }
+.post { background:var(--card); border:1px solid var(--border); border-radius:20px; padding:8px 20px 18px; display:flex; flex-direction:column; gap:12px; }
 .post dl div { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,3fr); gap:12px; align-items:center; padding:11px 0; border-bottom:1px dashed var(--border-light); }
-.post dt { font-size:0.68rem; font-weight:700; letter-spacing:0.09em; text-transform:uppercase; color:var(--muted); }
+.post dt { font-size:0.82rem; font-weight:600; color:var(--muted); }
 .post dd { overflow-wrap:anywhere; }
 .post dd .pil { padding:4px 14px; }
 .pil.groen { background:rgba(95,208,138,0.16); }
 .pil.rood { background:rgba(255,107,107,0.16); }
 
 dialog { margin:auto; width:min(420px, calc(100vw - 32px)); max-height:calc(100dvh - 32px); background:var(--card); color:var(--text); border:1px solid rgba(255,140,0,0.35); border-radius:20px; padding:22px; }
-dialog::backdrop { background:rgba(0,0,0,0.7); }
+dialog::backdrop { background:rgba(6,14,21,0.78); }
 dialog form { display:flex; flex-direction:column; gap:12px; }
 
 @media (max-width:800px) { .kolommen, .kolommen.breed { grid-template-columns:minmax(0,1fr); } }

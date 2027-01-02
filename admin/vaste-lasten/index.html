@@ -13,23 +13,10 @@
 </head>
 <body>
   <a class="skip" href="#main">Naar de inhoud</a>
-  <header class="topbar">
-    <div class="logo">MVDB<span>media</span> · Vaste lasten</div>
-    <nav class="hoofdnav" aria-label="Beheer">
-      <a href="/admin/">Dashboard</a>
-      <a href="/admin/facturen/">Facturen</a>
-      <a href="/admin/boekhouding/">Boekhouding</a>
-      <a href="/admin/dagopvang/">Dagopvang</a>
-      <a href="/admin/vaste-lasten/" aria-current="page">Vaste lasten</a>
-    </nav>
-    <div class="topacties">
-      <a class="btn btn-oranje" href="/admin/factuur/">Nieuw document</a>
-      <button class="btn btn-ghost" id="logout-knop" type="button">Uitloggen</button>
-    </div>
-  </header>
+  <header class="zijbalk" id="zijbalk" data-pagina="vaste-lasten"></header>
 
   <main class="wrap" id="main">
-    <h1 class="vh">Privé vaste lasten en inkomsten</h1>
+    <h1 class="paginakop">Privé vaste lasten en inkomsten</h1>
     <section class="kpis" id="kpi" aria-label="Kerncijfers"></section>
     <form class="kaart" id="form-last" autocomplete="off" aria-labelledby="vl-titel">
       <h2 id="vl-titel">Vaste last toevoegen</h2>

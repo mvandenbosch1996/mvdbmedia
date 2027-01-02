@@ -1,6 +1,7 @@
 // Browser-test van de beheerpagina's met echte routing en CSP. Gebruikt alleen lokale testdata.
 //   npx wrangler@4 pages dev . --port 8788 --kv FACTUREN --binding SESSION_SECRET=test-geheim   (andere terminal)
 //   node scripts/ui-admin.mjs [baseUrl] [screenshotmap]
+// UI_BREEDTE=390 draait alleen die breedte; tegelijk draaien kan met per breedte een eigen server en opslag.
 import fs from 'node:fs';
 import path from 'node:path';
 import puppeteer from 'puppeteer';
@@ -57,13 +58,16 @@ const zet = (page, sel, waarde) => page.$eval(sel, (e, v) => { e.value = v; }, w
   is('testdocument opgeslagen', res.ok);
 }
 
-for (const breedte of [1440, 390]) {
+// Klik via het element zelf, midden in beeld: zo kan het vaste menu onderin geen klik onderscheppen.
+const klikOp = (page, sel) => page.$eval(sel, (e) => { e.scrollIntoView({ block: 'center' }); }).then(() => page.click(sel));
+
+for (const breedte of process.env.UI_BREEDTE ? [Number(process.env.UI_BREEDTE)] : [1440, 390]) {
   // Vaste lasten en inkomsten
   let p = await open('/admin/vaste-lasten/', breedte);
   await p.page.type('#vl-naam', `Huur ${breedte}`);
   await p.page.type('#vl-bedrag', '900');
   await zet(p.page, '#vl-incasso', '2099-03-15');
-  await p.page.click('#form-last [type=submit]');
+  await klikOp(p.page, '#form-last [type=submit]');
   await bevat(p.page, '#tbody-last', `Huur ${breedte}`);
   await bevat(p.page, '#tbody-last', '2099');
   await p.page.select('#vl-type', 'inkomst');
@@ -71,7 +75,7 @@ for (const breedte of [1440, 390]) {
   await bevat(p.page, '#vl-incasso-label', 'Ontvangstdatum');
   await p.page.type('#vl-naam', `Salaris ${breedte}`);
   await p.page.type('#vl-bedrag', '2500');
-  await p.page.click('#form-last [type=submit]');
+  await klikOp(p.page, '#form-last [type=submit]');
   await bevat(p.page, '#tbody-inkomst', `Salaris ${breedte}`);
   is('type blijft staan na opslaan', await p.page.$eval('#vl-type', (e) => e.value) === 'inkomst');
   is('inkomst staat niet bij de lasten', !(await p.page.$eval('#tbody-last', (e) => e.textContent)).includes('Salaris'));
@@ -87,8 +91,7 @@ for (const breedte of [1440, 390]) {
   // Dagopvang
   p = await open('/admin/dagopvang/', breedte);
   await p.page.waitForSelector('.dag');
-  // Klik via het element zelf: zo kan de vaste topbalk geen klik onderscheppen.
-  const klik = (sel) => p.page.$eval(sel, (e) => { e.scrollIntoView({ block: 'center' }); }).then(() => p.page.click(sel));
+  const klik = (sel) => klikOp(p.page, sel);
   await klik('#tab-profiel');
   await zet(p.page, '#in-start', '2026-10-01');
   await klik('#form-instellingen [type=submit]');
@@ -148,15 +151,33 @@ for (const breedte of [1440, 390]) {
 
   // Dashboard
   p = await open('/admin/', breedte);
+  await wacht(p.page, () => !/Laden|Even kijken/.test(document.querySelector('#main').textContent));
+  const dash = await p.page.evaluate(() => ({
+    menu: [...document.querySelectorAll('.hoofdnav a')].map((a) => a.getAttribute('href')),
+    actief: document.querySelector('.hoofdnav [aria-current=page]')?.textContent,
+    menuOnder: document.querySelector('.hoofdnav').getBoundingClientRect().bottom === innerHeight,
+    grafiek: document.querySelectorAll('#grafiek .vak').length, maanden: document.querySelectorAll('#maanden tr').length,
+    dagen: document.querySelectorAll('#weekstrook div').length, docs: document.querySelector('#docs').textContent, jaren: document.querySelectorAll('#jaren button').length,
+  }));
+  is('menu heeft alle vijf onderdelen', dash.menu.join() === '/admin/,/admin/facturen/,/admin/boekhouding/,/admin/dagopvang/,/admin/vaste-lasten/', dash.menu.join());
+  is('menu: dashboard actief', dash.actief === 'Dashboard', dash.actief);
+  is('menu op de telefoon onderin', dash.menuOnder === (breedte === 390));
+  is('grafiek en maandtabel: twaalf maanden', dash.grafiek === 12 && dash.maanden === 12);
+  is('weekstrook: zeven dagen', dash.dagen === 7);
+  is('laatste documenten gevuld', dash.docs.includes('2026-901'));
+  await klikOp(p.page, '#jaren button:first-child');
+  await bevat(p.page, '#kpi', 'Omzet 2026');
+  await klikOp(p.page, '[data-snel=taak]');
+  is('snelknop taak zet de cursor klaar', await p.page.evaluate(() => document.activeElement.id) === 'todo-tekst');
   await p.page.type('#todo-tekst', `Offerte nabellen ${breedte}`);
   await zet(p.page, '#todo-datum', '2027-01-15');
-  await p.page.click('#form-todo [type=submit]');
+  await klikOp(p.page, '#form-todo [type=submit]');
   await bevat(p.page, '#todo-lijst', `Offerte nabellen ${breedte}`);
-  await p.page.click('#nieuw-afspraak');
+  await klikOp(p.page, '[data-snel=afspraak]');
   await p.page.type('#ag-titel', `Fotoshoot bouwplaats ${breedte}`);
   await zet(p.page, '#ag-datum', '2027-01-08');
   await zet(p.page, '#ag-begin', '10:00');
-  await p.page.click('#form-agenda [type=submit]');
+  await klikOp(p.page, '#form-agenda [type=submit]');
   await bevat(p.page, '#agenda-lijst', `Fotoshoot bouwplaats ${breedte}`);
   await wacht(p.page, () => !document.querySelector('#kpi').textContent.includes('Laden'));
   is('dashboard: alle kerncijfers geladen', !(await p.page.$eval('#kpi', (e) => e.textContent)).includes('Kon niet'));
@@ -165,6 +186,17 @@ for (const breedte of [1440, 390]) {
   const res = await fetch(feed);
   is('feed zonder cookie bereikbaar', res.status === 200 && (await res.text()).includes('Fotoshoot bouwplaats'));
   await controleer(p, `dashboard-${breedte}`);
+  await p.page.close();
+
+  // Een bron die uitvalt mag de rest niet meenemen en nooit als "alles is bij" gemeld worden.
+  p = await open('/admin/login/', breedte);
+  await p.page.setRequestInterception(true);
+  p.page.on('request', (r) => (r.url().includes('/api/boekhouding') ? r.respond({ status: 500, contentType: 'application/json', body: '{"error":"test"}' }) : r.continue()));
+  await p.page.goto(BASE + '/admin/', { waitUntil: 'networkidle0' });
+  await bevat(p.page, '#aandacht', 'Niet alles kon laden');
+  await bevat(p.page, '#aandacht', 'btw');
+  await bevat(p.page, '#kpi', 'Kon niet laden');
+  await bevat(p.page, '#docs', '2026-901');
   await p.page.close();
 
   // Facturen + oude bladwijzer
