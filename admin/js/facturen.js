@@ -4,6 +4,7 @@
   const { $, esc, euro, datumNl, verzoek, docTotaal, docLink, docKlant } = window.Beheer;
   let alle = [];
   let filter = "alle";
+  let geladen = false; // pas na het laden iets over aantallen zeggen
 
   // Het totaal (voorheen bereken() in dit bestand) staat in shell.js: docTotaal.
 
@@ -14,8 +15,14 @@
   }
 
   function render() {
-    const docs = alle.filter((d) => filter === "alle" || d.type === filter);
+    if (!geladen) return;
+    const tekst = $("zoek").value.trim();
+    const docs = window.FacturenData.zoek(alle, { soort: filter, tekst, totaalVan: docTotaal });
+    const gefilterd = tekst !== "" || filter !== "alle";
     $("leeg").hidden = docs.length > 0;
+    $("leeg-tekst").textContent = !alle.length ? "Nog geen documenten." : tekst ? `Niets gevonden voor "${tekst}".` : "Geen documenten van deze soort.";
+    $("wis").hidden = !alle.length;
+    $("aantal").textContent = !alle.length ? "" : gefilterd ? `${docs.length} van ${alle.length} documenten` : `${alle.length} ${alle.length === 1 ? "document" : "documenten"}`;
     $("tbody").innerHTML = docs.map((d) =>
       `<tr data-href="${docLink(d.nummer)}">` +
       `<td data-label="Nummer"><span><a href="${docLink(d.nummer)}">${esc(d.nummer)}</a><span class="badge ${d.type === "factuur" ? "badge-accent" : ""}">${d.type === "factuur" ? "Factuur" : "Offerte"}</span></span></td>` +
@@ -29,15 +36,16 @@
     const rij = e.target.closest("tr[data-href]");
     if (rij && !e.target.closest("a")) location.href = rij.dataset.href;
   });
-  for (const knop of document.querySelectorAll("[data-filter]")) {
-    knop.addEventListener("click", () => {
-      filter = knop.dataset.filter;
-      for (const k of document.querySelectorAll("[data-filter]")) k.setAttribute("aria-pressed", String(k === knop));
-      render();
-    });
+  function kiesFilter(soort) {
+    filter = soort;
+    for (const k of document.querySelectorAll("[data-filter]")) k.setAttribute("aria-pressed", String(k.dataset.filter === soort));
+    render();
   }
+  for (const knop of document.querySelectorAll("[data-filter]")) knop.addEventListener("click", () => kiesFilter(knop.dataset.filter));
+  $("zoek").addEventListener("input", render);
+  $("wis").addEventListener("click", () => { $("zoek").value = ""; kiesFilter("alle"); $("zoek").focus(); });
 
   verzoek("/api/documenten")
-    .then((d) => { alle = d.documenten || []; render(); })
+    .then((d) => { alle = d.documenten || []; geladen = true; render(); })
     .catch(() => { $("fout").hidden = false; $("fout").textContent = "Kon documenten niet laden."; });
 })();

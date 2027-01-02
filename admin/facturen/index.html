@@ -16,10 +16,17 @@
 
   <main class="wrap" id="main">
     <h1 class="paginakop">Facturen en offertes</h1>
-    <div class="chips" role="group" aria-label="Filter op soort">
-      <button class="chip" data-filter="alle" type="button" aria-pressed="true">Alle</button>
-      <button class="chip" data-filter="factuur" type="button" aria-pressed="false">Facturen</button>
-      <button class="chip" data-filter="offerte" type="button" aria-pressed="false">Offertes</button>
+    <div class="zoekbalk" role="search">
+      <div class="groei">
+        <label for="zoek">Zoeken</label>
+        <input type="search" id="zoek" placeholder="Klant, nummer, dienst, bedrag of datum" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="chips" role="group" aria-label="Filter op soort">
+        <button class="chip" data-filter="alle" type="button" aria-pressed="true">Alle</button>
+        <button class="chip" data-filter="factuur" type="button" aria-pressed="false">Facturen</button>
+        <button class="chip" data-filter="offerte" type="button" aria-pressed="false">Offertes</button>
+      </div>
+      <p class="hint" id="aantal" role="status"></p>
     </div>
     <div class="kaart tabelkaart">
       <table class="stapel">
@@ -27,13 +34,17 @@
         <thead><tr><th scope="col">Nummer</th><th scope="col">Klant</th><th scope="col">Datum</th><th scope="col" class="r">Bedrag</th><th scope="col">Status</th></tr></thead>
         <tbody id="tbody"></tbody>
       </table>
-      <p class="leeg" id="leeg" hidden>Nog geen documenten.</p>
+      <div class="leeg" id="leeg" hidden>
+        <p id="leeg-tekst">Nog geen documenten.</p>
+        <button class="btn btn-ghost" id="wis" type="button" hidden>Toon alles</button>
+      </div>
       <p class="leeg fout" id="fout" role="alert" hidden></p>
     </div>
   </main>
 
   <div class="melding" id="melding" role="status" aria-live="polite" hidden></div>
   <script src="/admin/js/shell.js"></script>
+  <script src="/admin/js/facturen-data.js"></script>
   <script src="/admin/js/facturen.js"></script>
 </body>
 </html>

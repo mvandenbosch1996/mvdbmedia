@@ -1,0 +1,81 @@
+/* Alleen voor het factuurformulier (/admin/factuur/). Kleuren, knoppen en kaarten komen uit admin.css.
+   De PDF gebruikt deze stijl niet: die wordt getekend in genereerPdf() in factuur.js. */
+html { scroll-padding-top:96px; }
+.wrap { max-width:1440px; }
+.actiebalk { position:sticky; top:0; z-index:10; display:flex; align-items:center; gap:12px 18px; flex-wrap:wrap; margin:-12px -12px 0; padding:12px;
+             background:var(--bg); border-bottom:1px solid var(--border); border-radius:0 0 16px 16px; }
+.actiebalk .acties { margin-left:auto; }
+.layout { display:grid; grid-template-columns:minmax(0,7fr) minmax(0,5fr); gap:20px; align-items:start; }
+.form-kol { display:flex; flex-direction:column; gap:20px; min-width:0; }
+.preview-kol { position:sticky; top:92px; min-width:0; max-height:calc(100vh - 112px); overflow-y:auto; border-radius:16px; }
+.rij2 { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+.metknop { display:flex; gap:8px; } .metknop input, .metknop select { flex:1; }
+.btn[disabled] { opacity:0.5; cursor:not-allowed; transform:none; }
+.waarschuwing { color:var(--rood); font-size:0.83rem; }
+
+/* Diensten: één klik zet het pakket als regel op het document */
+.diensten { display:flex; flex-direction:column; }
+.dienstgroep { display:grid; grid-template-columns:132px minmax(0,1fr); gap:6px 14px; align-items:start; padding:10px 0; border-top:1px solid var(--border); }
+.dienstgroep:first-child { border-top:0; padding-top:0; } .dienstgroep:last-child { padding-bottom:0; }
+.dienstgroep-kop { font-size:0.86rem; font-weight:600; color:var(--muted); padding-top:7px; }
+.kaarten { display:flex; flex-wrap:wrap; gap:8px; }
+.dienstkaart { display:inline-flex; gap:8px; padding:7px 12px; border:1px solid var(--border-light); border-radius:11px; background:var(--float); color:var(--text); cursor:pointer;
+               font:600 0.84rem/1.5 var(--font-body); white-space:nowrap; transition:transform 0.15s var(--ease); }
+.dienstkaart:hover { border-color:var(--orange); transform:translateY(-1px); }
+.dienstkaart:active { transform:translateY(1px); }
+.k-prijs { color:#ffab47; }
+
+/* Regels */
+.regel, .regelkop { display:grid; grid-template-columns:20px minmax(0,1fr) 66px 96px 96px 34px; gap:8px; align-items:center; }
+.regelkop { padding:0 8px 6px; font-size:0.8rem; font-weight:600; color:var(--dim); } .regelkop .r { text-align:right; }
+.regels { display:flex; flex-direction:column; gap:8px; }
+.regel { padding:8px; border:1px solid var(--border); border-radius:14px; background:var(--float); }
+.regel.sleep-over { border-color:var(--orange); }
+.regel label { margin:0; min-width:0; }
+.greep { cursor:grab; color:var(--dim); text-align:center; user-select:none; } .greep:hover { color:var(--text); } .greep:active { cursor:grabbing; }
+.regeltotaal { text-align:right; font-weight:600; font-size:0.9rem; font-variant-numeric:tabular-nums; }
+.verwijder { width:34px; height:34px; border:0; border-radius:10px; background:transparent; color:var(--dim); font-size:1rem; cursor:pointer; transition:transform 0.15s var(--ease); }
+.verwijder:hover { color:var(--rood); background:var(--card); }
+.verwijder:active { transform:translateY(1px); }
+
+/* Voorbeeld op wit papier */
+.preview { background:#fff; color:#111; padding:28px; font-size:12px; line-height:1.5; border-radius:16px; }
+.pv-kop, .pv-meta-blok { display:flex; justify-content:space-between; align-items:flex-start; gap:20px; }
+.pv-kop { margin-bottom:24px; } .pv-meta-blok { margin-bottom:20px; } .pv-meta-blok > div { min-width:0; overflow-wrap:anywhere; }
+.pv-logo, .pv-titel { font-family:var(--font-display); letter-spacing:0.04em; line-height:1.2; color:#111; }
+.pv-logo { font-size:1.6rem; } .pv-logo span { color:var(--orange); } .pv-titel { font-size:1.8rem; }
+.pv-meta-blok .pv-rechts { flex:none; max-width:55%; text-align:right; }
+.pv-label { color:#6b6b6b; font-size:11px; }
+.pv-leeg { color:#767676; }
+.pv-tabel { margin:16px 0; }
+.pv-tabel thead th { background:#111; color:#fff; padding:7px 9px; font-size:10px; border:0; } .pv-tabel thead th.r { text-align:right; }
+.pv-tabel tbody tr td { padding:7px 9px; border-bottom:1px solid #eee; vertical-align:top; } .pv-tabel tbody tr td.r { white-space:nowrap; }
+.pv-tabel tbody tr:hover { background:none; }
+.pv-tot { margin-left:auto; width:62%; }
+.pv-tot .tr { display:flex; justify-content:space-between; gap:12px; padding:4px 0; } .pv-tot .tr span:last-child { white-space:nowrap; }
+.pv-tot .tr.groot { font-weight:700; font-size:14px; border-top:2px solid var(--orange); padding-top:8px; margin-top:4px; }
+.pv-voet { margin-top:24px; padding-top:14px; border-top:1px solid #eee; color:#5c5c5c; font-size:10px; line-height:1.6; overflow-wrap:anywhere; }
+
+@media (max-width:1280px) { .layout { grid-template-columns:minmax(0,1fr); } .preview-kol { position:static; max-height:none; } }
+@media (max-width:700px) {
+  .form-kol, .layout { gap:14px; }
+  /* De keuze factuur/offerte schuift mee weg; alleen de PDF-knop blijft bovenin staan. */
+  html { scroll-padding-top:80px; }
+  .actiebalk { top:-52px; margin:-16px -14px 0; padding:12px 14px; gap:10px; border-radius:0; }
+  .actiebalk .paginakop { display:none; }
+  .actiebalk .chips { flex:1; flex-wrap:nowrap; gap:6px; } .actiebalk .chip { flex:1; padding:9px 10px; }
+  .actiebalk .acties { margin:0; flex:1 1 100%; flex-wrap:nowrap; } .actiebalk .btn { flex:1 1 auto; padding:10px 8px; font-size:0.82rem; }
+  .dienstgroep { grid-template-columns:minmax(0,1fr); } .dienstgroep-kop { padding:0; }
+  /* Omschrijving boven, daaronder aantal, prijs en totaal. Slepen werkt niet op een aanraakscherm. */
+  .regelkop, .greep { display:none; }
+  .regel { grid-template-columns:68px minmax(0,3fr) minmax(0,2fr) 40px; gap:8px 10px; padding:12px; align-items:end; }
+  .regel .veld-oms { grid-column:1 / 4; } .regel .verwijder { grid-area:1 / 4; width:40px; height:42px; }
+  .regel .vh { position:static; width:auto; height:auto; clip:auto; display:block; margin-bottom:4px; }
+  .regeltotaal { grid-column:3 / 5; padding-bottom:9px; }
+  .preview { padding:20px 16px; } .pv-tot { width:100%; }
+}
+@media (max-width:480px) {
+  .rij2 { grid-template-columns:minmax(0,1fr); }
+  .pv-tabel thead th, .pv-tabel tbody tr td { padding:7px 4px; }
+}
+@media (max-width:360px) { .actiebalk .acties { flex-wrap:wrap; } .preview { padding:18px 12px; font-size:11px; } }

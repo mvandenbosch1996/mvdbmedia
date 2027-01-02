@@ -154,7 +154,7 @@ function renderDienstkaarten() {
       const el = document.createElement("button");
       el.type = "button";
       el.className = "dienstkaart";
-      el.innerHTML = `<span class="k-label">${esc(kaartNaam(p))}</span> · <span class="k-prijs">${euro(p.prijs)}</span>`;
+      el.innerHTML = `<span class="k-label">${esc(kaartNaam(p))}</span> <span class="k-prijs">${euro(p.prijs)}</span>`;
       el.addEventListener("click", () => {
         state.regels.push({ id: nieuwId(), omschrijving: p.omschrijving, aantal: 1, stukprijs: p.prijs });
         renderRegels(); renderPreview(); bewaarConcept();
@@ -178,12 +178,12 @@ function renderRegels() {
     rij.dataset.id = r.id;
     const totaal = (Number(r.aantal)||0) * (Number(r.stukprijs)||0);
     rij.innerHTML = `
-      <span class="greep" title="Sleep om te herordenen">⠿</span>
-      <input class="r-oms" value="${esc(r.omschrijving)}" placeholder="Omschrijving">
-      <input class="r-aantal" type="number" min="0" step="1" value="${esc(r.aantal)}">
-      <input class="r-prijs" type="number" min="0" step="0.01" value="${esc(r.stukprijs)}">
+      <span class="greep" title="Sleep om te herordenen" aria-hidden="true">⠿</span>
+      <label class="veld-oms"><span class="vh">Omschrijving</span><input class="r-oms" type="text" value="${esc(r.omschrijving)}" placeholder="Omschrijving"></label>
+      <label><span class="vh">Aantal</span><input class="r-aantal" type="number" min="0" step="1" value="${esc(r.aantal)}"></label>
+      <label><span class="vh">Stukprijs</span><input class="r-prijs" type="number" min="0" step="0.01" value="${esc(r.stukprijs)}"></label>
       <span class="regeltotaal">${euro(totaal)}</span>
-      <button class="verwijder" title="Verwijder regel" type="button">✕</button>`;
+      <button class="verwijder" title="Verwijder regel" aria-label="Verwijder regel" type="button">✕</button>`;
 
     rij.querySelector(".r-oms").addEventListener("input", (e) => { r.omschrijving = e.target.value; renderPreview(); bewaarConcept(); });
     rij.querySelector(".r-aantal").addEventListener("input", (e) => { r.aantal = e.target.value; rij.querySelector(".regeltotaal").textContent = euro((Number(r.aantal)||0)*(Number(r.stukprijs)||0)); renderPreview(); bewaarConcept(); });
@@ -215,7 +215,7 @@ function renderPreview() {
   const regelsHtml = state.regels.map((r) => {
     const t = (Number(r.aantal)||0)*(Number(r.stukprijs)||0);
     return `<tr><td>${esc(r.omschrijving)}</td><td class="r">${esc(r.aantal)}</td><td class="r">${euro(r.stukprijs)}</td><td class="r">${euro(t)}</td></tr>`;
-  }).join("") || `<tr><td colspan="4" style="color:#bbb;">Nog geen regels</td></tr>`;
+  }).join("") || `<tr><td colspan="4" class="pv-leeg">Nog geen regels</td></tr>`;
 
   let totRijen = `<div class="tr"><span>Subtotaal</span><span>${euro(c.subtotaal)}</span></div>`;
   if (c.kortingBedrag > 0) {
@@ -246,9 +246,9 @@ function renderPreview() {
     <div class="pv-meta-blok">
       <div>
         <div class="pv-label">${off ? "Offerte voor" : "Factuur aan"}</div>
-        <div>${klantregels || '<span style="color:#bbb;">Klantgegevens…</span>'}</div>
+        <div>${klantregels || '<span class="pv-leeg">Klantgegevens…</span>'}</div>
       </div>
-      <div style="text-align:right;">
+      <div class="pv-rechts">
         <div><span class="pv-label">${lblNummer}</span> ${esc(f.nummer) || "—"}</div>
         <div><span class="pv-label">${lblDatum}</span> ${esc(f.datum)}</div>
         <div><span class="pv-label">${lblVerval}</span> ${esc(f.vervaldatum)}</div>
@@ -307,7 +307,7 @@ function bindVelden() {
 function toonKortingVelden() {
   const velden = document.getElementById("korting-velden");
   const label = document.getElementById("korting-waarde-label");
-  velden.style.display = state.korting.type === "geen" ? "none" : "grid";
+  velden.hidden = state.korting.type === "geen";
   label.textContent = state.korting.type === "percentage" ? "Percentage (%)" : "Bedrag (€)";
 }
 
@@ -418,18 +418,19 @@ function isOfferte() { return state.docType === "offerte"; }
 function pasModusToe() {
   const off = isOfferte();
   document.getElementById("topbar-type").textContent = off ? "Offerte" : "Factuur";
-  document.getElementById("toggle-factuur").className = "btn btn-klein " + (off ? "btn-ghost" : "btn-oranje");
-  document.getElementById("toggle-offerte").className = "btn btn-klein " + (off ? "btn-oranje" : "btn-ghost");
-  document.getElementById("omzet-knop").style.display = off ? "" : "none";
+  document.getElementById("toggle-factuur").setAttribute("aria-pressed", String(!off));
+  document.getElementById("toggle-offerte").setAttribute("aria-pressed", String(off));
+  document.getElementById("omzet-knop").hidden = !off;
   document.getElementById("pdf-knop").textContent = off ? "Offerte genereren (PDF)" : "Factuur genereren (PDF)";
   const secKop = document.getElementById("sectie-doc-kop");
   if (secKop) secKop.textContent = off ? "Offertegegevens" : "Factuurgegevens";
   const nrLabel = document.getElementById("label-nummer");
   if (nrLabel) nrLabel.textContent = off ? "Offertenummer" : "Factuurnummer";
+  document.getElementById("label-datum").textContent = off ? "Offertedatum" : "Factuurdatum";
   const datumLabel = document.getElementById("label-vervaldatum");
   if (datumLabel) datumLabel.textContent = off ? "Geldig tot" : "Vervaldatum";
   const ophaal = document.getElementById("ophaal-blok");
-  if (ophaal) ophaal.style.display = off ? "" : "none";
+  if (ophaal) ophaal.hidden = !off;
   renderPreview();
 }
 
@@ -592,10 +593,6 @@ function init() {
   document.getElementById("klant-verwijder").addEventListener("click", () => {
     const id = document.getElementById("klant-select").value;
     if (id) verwijderKlant(id);
-  });
-  document.getElementById("logout-knop").addEventListener("click", async () => {
-    await fetch("/api/logout", { method: "POST" });
-    window.location.href = "/admin/login/";
   });
   document.getElementById("pdf-knop").addEventListener("click", genereerPdf);
   document.getElementById("toggle-factuur").addEventListener("click", () => wisselModus("factuur"));

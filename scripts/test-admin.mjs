@@ -252,5 +252,24 @@ gelijk('week loopt zeven dagen', [plan.dagen[0], plan.dagen.at(-1), plan.dagen.l
 gelijk('week per dag op volgorde, met afschrijving', plan.week.map((g) => [g.datum, g.items.map((e) => e.id)]), [['2027-01-04', ['last-h']], ['2027-01-08', ['o1', 'a1']]]);
 gelijk('later zonder opvang', plan.later.map((g) => g.items.map((e) => e.id)), [['a2']]);
 
-console.log(fouten ? `\n${fouten} test(s) mislukt` : '✓ beheer-tests (dagopvang, vaste lasten, to-do, agenda, dashboard): geen fouten');
+// ---------- zoeken in facturen ----------
+const { default: FD } = await imp('admin/js/facturen-data.js');
+const documenten = [
+  { nummer: '2026-031', type: 'factuur', datum: '2026-12-18', referentie: 'Project Haven', klant: { bedrijf: 'Café De Zwaan', contact: 'J. Jansen', postcodePlaats: '8601 AA Sneek' }, regels: [{ omschrijving: 'Website Business-pakket' }], t: 1208.79 },
+  { nummer: 'OFF-2026-014', type: 'offerte', datum: '2026-11-03', klant: { contact: 'P. Pietersen' }, regels: [{ omschrijving: 'Drone' }], t: 350 },
+  { nummer: 'OFF-2026-013', type: 'offerte', datum: '2026-10-01', omgezet_naar: '2026-031', klant: {}, t: 1208.79 },
+  { nummer: 'kaal', type: 'factuur' },
+];
+const vind = (tekst, soort) => FD.zoek(documenten, { tekst, soort, totaalVan: (d) => d.t }).map((d) => d.nummer);
+gelijk('zoeken: leeg geeft alles, in dezelfde volgorde', vind('  '), documenten.map((d) => d.nummer));
+gelijk('zoeken: soort', vind('', 'offerte'), ['OFF-2026-014', 'OFF-2026-013']);
+gelijk('zoeken: accenten en hoofdletters', vind('CAFE zwaan'), ['2026-031']);
+for (const t of ['1.208,79', '1208,79', '1208.79', '€ 1.208,79']) gelijk('zoeken: bedrag ' + t, vind(t), ['2026-031', 'OFF-2026-013']);
+for (const t of ['18-12-2026', '18 december', 'december 2026', '2026-12-18', 'haven', 'sneek business', 'jansen']) gelijk('zoeken: ' + t, vind(t), ['2026-031']);
+gelijk('zoeken: factuurnummer vindt ook de omgezette offerte', vind('2026-031'), ['2026-031', 'OFF-2026-013']);
+gelijk('zoeken: open offerte', vind('open'), ['OFF-2026-014']);
+gelijk('zoeken: elk woord moet kloppen', vind('zwaan drone'), []);
+gelijk('zoeken: tekst en soort samen', vind('2026-031', 'factuur'), ['2026-031']);
+
+console.log(fouten ? `\n${fouten} test(s) mislukt` : '✓ beheer-tests (dagopvang, vaste lasten, to-do, agenda, dashboard, facturen): geen fouten');
 process.exit(fouten ? 1 : 0);

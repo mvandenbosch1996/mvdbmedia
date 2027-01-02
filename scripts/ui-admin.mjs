@@ -50,13 +50,11 @@ const bevat = (page, sel, tekst) => wacht(page, (s, t) => document.querySelector
 const zet = (page, sel, waarde) => page.$eval(sel, (e, v) => { e.value = v; }, waarde);
 
 // Testdocumenten via de echte API.
-{
-  const res = await fetch(BASE + '/api/document', {
-    method: 'POST', headers: { Cookie: `__session=${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ overwrite: true, doc: { nummer: '2026-901', type: 'factuur', datum: '2026-12-01', klant: { bedrijf: 'Testklant met een behoorlijk lange bedrijfsnaam BV' }, regels: [{ aantal: 1, stukprijs: 1000 }] } }),
-  });
-  is('testdocument opgeslagen', res.ok);
-}
+const api = (pad, opties) => fetch(BASE + pad, { ...opties, headers: { Cookie: `__session=${token}`, 'Content-Type': 'application/json' } });
+for (const doc of [
+  { nummer: '2026-901', type: 'factuur', datum: '2026-12-01', klant: { bedrijf: 'Testklant met een behoorlijk lange bedrijfsnaam BV' }, regels: [{ aantal: 1, stukprijs: 1000 }] },
+  { nummer: 'OFF-2026-902', type: 'offerte', datum: '2026-11-20', klant: { bedrijf: 'Café De Zwaan', contact: 'J. Jansen' }, regels: [{ omschrijving: 'Dronevideo', aantal: 2, stukprijs: 150 }], korting: { type: 'percentage', waarde: 10, omschrijving: 'Actie' }, btwTarief: 21 },
+]) is('testdocument opgeslagen', (await api('/api/document', { method: 'POST', body: JSON.stringify({ overwrite: true, doc }) })).ok);
 
 // Klik via het element zelf, midden in beeld: zo kan het vaste menu onderin geen klik onderscheppen.
 const klikOp = (page, sel) => page.$eval(sel, (e) => { e.scrollIntoView({ block: 'center' }); }).then(() => page.click(sel));
@@ -205,19 +203,79 @@ for (const breedte of process.env.UI_BREEDTE ? [Number(process.env.UI_BREEDTE)] 
   p = await open('/admin/overzicht/', breedte);
   is('overzicht stuurt door naar facturen', new URL(p.page.url()).pathname === '/admin/facturen/', p.page.url());
   await bevat(p.page, '#tbody', '2026-901');
-  await controleer(p, `facturen-${breedte}`);
+  const info = await controleer(p, `facturen-${breedte}`);
+  is('facturen: geen inline stijl of script', info.inline === 0, String(info.inline));
+  const nummers = () => p.page.$$eval('#tbody tr td:first-child a', (l) => l.map((a) => a.textContent));
+  const zoekNaar = async (tekst) => { await p.page.$eval('#zoek', (e) => { e.value = ''; }); await p.page.type('#zoek', tekst); return (await nummers()).join(); };
+  const totaal = (await nummers()).length;
+  is('zoeken op klant zonder accent', await zoekNaar('cafe zwaan') === 'OFF-2026-902');
+  is('zoeken toont het aantal', (await p.page.$eval('#aantal', (e) => e.textContent)) === `1 van ${totaal} documenten`);
+  is('zoeken op bedrag incl. btw', await zoekNaar('326,70') === 'OFF-2026-902');
+  is('zoeken op dienst', await zoekNaar('dronevideo') === 'OFF-2026-902');
+  await zoekNaar('bestaat niet <b>');
+  await bevat(p.page, '#leeg', 'Niets gevonden voor "bestaat niet <b>"');
+  await controleer(p, `facturen-niets-${breedte}`);
+  await klikOp(p.page, '#wis');
+  is('toon alles zet de lijst terug', (await nummers()).length === totaal && await p.page.$eval('#leeg', (e) => e.hidden));
+  await klikOp(p.page, '[data-filter=offerte]');
+  is('filter werkt samen met zoeken', await zoekNaar('2026-901') === '');
   await p.page.close();
 
-  // Bestaande pagina's: factuurformulier en boekhouding (uitgebreid getest in ui-boekhouding.mjs)
-  for (const [route, naam] of [['/admin/factuur/', 'factuur'], ['/admin/boekhouding/', 'boekhouding']]) {
-    p = await open(route, breedte);
-    const info = await p.page.evaluate(() => ({ csp: window.__csp, over: document.documentElement.scrollWidth - document.documentElement.clientWidth }));
-    is(`${naam}-${breedte}: geen CSP-violations`, !info.csp.length, info.csp.join(' | '));
-    is(`${naam}-${breedte}: geen console-fouten`, !p.problemen.length, p.problemen.join(' | '));
-    is(`${naam}-${breedte}: geen horizontale overflow`, info.over <= 0, `(${info.over}px)`);
-    if (SHOTS) await p.page.screenshot({ path: path.join(SHOTS, `${naam}-${breedte}.png`) });
-    await p.page.close();
-  }
+  // Factuurformulier: invullen, regels, korting, PDF en archief; daarna offerte openen en omzetten.
+  p = await open('/admin/factuur/', breedte);
+  const tekst = (sel) => p.page.$eval(sel, (e) => e.textContent.replace(/\u00a0/g, ' '));
+  const nummer = `2026-9${breedte}`;
+  await p.page.type('#k-bedrijf', 'Testbedrijf <b>& Zoon');
+  await p.page.type('#k-email', 'test@example.nl');
+  await p.page.type('#f-nummer', nummer);
+  await p.page.$$eval('.dienstkaart', (k) => k.find((x) => x.textContent.includes('Business')).click());
+  await klikOp(p.page, '#regel-toevoegen');
+  await p.page.type('.regel:nth-child(2) .r-oms', 'Extra uren voor het aanpassen van de website en de foto\'s');
+  await p.page.$eval('.regel:nth-child(2) .r-prijs', (e) => { e.value = ''; });
+  await p.page.type('.regel:nth-child(2) .r-prijs', '101');
+  await klikOp(p.page, '[name=korting-type][value=percentage]');
+  is('kortingvelden verschijnen', await p.page.$eval('#korting-velden', (e) => e.offsetHeight > 0));
+  await p.page.$eval('#korting-waarde', (e) => { e.value = ''; });
+  await p.page.type('#korting-waarde', '10');
+  is('voorbeeld rekent mee', (await tekst('#preview .groot')).includes('€ 1.197,90'), await tekst('#preview .groot'));
+  is('voorbeeld toont invoer als tekst', (await tekst('#preview')).includes('Testbedrijf <b>& Zoon') && !(await p.page.$('#preview b')));
+  await p.page.evaluate(() => scrollTo(0, 0));
+  const form = await controleer(p, `factuur-${breedte}`);
+  is('factuur: geen inline stijl of script', form.inline === 0, String(form.inline));
+  is('factuur: elk veld heeft een label', await p.page.$$eval('#main input, #main select', (l) => l.every((e) => e.labels.length)));
+  is('factuur: regelvelden zijn breed genoeg', await p.page.$$eval('.regel', (l) => l.every((r) => r.querySelector('.r-oms').offsetWidth >= 180 && r.querySelector('.r-prijs').offsetWidth >= 90)));
+  is('factuur: niets valt buiten zijn kaart', await p.page.$$eval('.form-kol .kaart, .preview', (l) => l.every((k) => [...k.querySelectorAll('*')].every((e) => !e.offsetWidth || e.getBoundingClientRect().right <= k.getBoundingClientRect().right + 1))));
+  await p.page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+  is('pdf-knop blijft in beeld bij scrollen', await p.page.$eval('#pdf-knop', (e) => { const r = e.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === e; }));
+  await p.page.click('#pdf-knop');
+  await p.page.waitForNetworkIdle();
+  const { doc } = await (await api('/api/document?nummer=' + nummer)).json();
+  is('factuur staat in het archief', doc?.klant.bedrijf === 'Testbedrijf <b>& Zoon' && doc.regels.length === 2 && doc.korting.type === 'percentage', JSON.stringify(doc));
+  await bevat(p.page, '#klant-select', 'Testbedrijf');
+  await klikOp(p.page, '.regel:nth-child(2) .verwijder');
+  is('regel verwijderen', await p.page.$$eval('.regel', (l) => l.length) === 1);
+  await p.page.reload({ waitUntil: 'networkidle0' });
+  is('concept blijft staan na herladen', await p.page.$eval('#k-bedrijf', (e) => e.value) === 'Testbedrijf <b>& Zoon');
+
+  await p.page.goto(BASE + '/admin/factuur?doc=OFF-2026-902', { waitUntil: 'networkidle0' });
+  await bevat(p.page, '#f-nummer', 'OFF-2026-902');
+  is('offerte opent in offertestand', await tekst('#topbar-type') === 'Offerte' && await tekst('#label-datum') === 'Offertedatum' && await p.page.$eval('#toggle-offerte', (e) => e.getAttribute('aria-pressed')) === 'true');
+  is('offerte: korting overgenomen', await p.page.$eval('#korting-waarde', (e) => e.value) === '10' && (await tekst('#preview .groot')).includes('€ 326,70'));
+  await p.page.evaluate(() => scrollTo(0, 0));
+  await controleer(p, `offerte-${breedte}`);
+  await p.page.click('#omzet-knop');
+  await wacht(p.page, () => document.querySelector('#topbar-type').textContent === 'Factuur' && document.querySelector('#f-ref').value === 'offerte OFF-2026-902');
+  await p.page.waitForNetworkIdle();
+  const nieuwNr = await p.page.$eval('#f-nummer', (e) => e.value);
+  is('offerte is gekoppeld aan de nieuwe factuur', /^\d{4}-\d+$/.test(nieuwNr) && (await (await api('/api/document?nummer=OFF-2026-902')).json()).doc.omgezet_naar === nieuwNr, nieuwNr);
+  is('omzetknop weg bij een factuur', await p.page.$eval('#omzet-knop', (e) => e.hidden));
+  is('factuurformulier: geen fouten', !p.problemen.length, p.problemen.join(' | '));
+  await p.page.close();
+
+  // Boekhouding: uitgebreid getest in ui-boekhouding.mjs
+  p = await open('/admin/boekhouding/', breedte);
+  await controleer(p, `boekhouding-${breedte}`);
+  await p.page.close();
 }
 
 await browser.close();

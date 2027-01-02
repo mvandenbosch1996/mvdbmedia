@@ -1,5 +1,4 @@
-/* Gedeelde stijl "avondblauw" voor Dashboard, Facturen, Boekhouding, Dagopvang en Vaste lasten.
-   Het factuurformulier heeft nog een eigen stijl. */
+/* Gedeelde stijl "avondblauw" voor het hele beheer. */
 :root { --bg:#14202b; --zij:#0e1821; --elev:#1a2833; --float:#293947; --card:#1f2c38; --border:#374a5a; --border-light:#6c869b;
         --orange:#ff8c00; --text:#f6f8fa; --muted:#bccad6; --dim:#a3b4c2; --groen:#6fdcae; --rood:#ff8674; --geel:#ffd166; --blauw:#8cc8ff;
         --creme:#fff0d9; --inkt:#2a1c08; --op-accent:#1b1206; --balk:232px;
@@ -65,9 +64,10 @@ a.kpi:active { transform:translateY(0); }
 .accent { color:var(--orange); } .groen { color:var(--groen); } .rood { color:var(--rood); }
 
 label, legend { display:block; font-size:0.8rem; font-weight:600; color:var(--muted); margin-bottom:5px; }
-input[type=text], input[type=date], input[type=time], input[type=month], input[type=number], select {
+input[type=text], input[type=email], input[type=search], input[type=date], input[type=time], input[type=month], input[type=number], select {
   width:100%; min-width:0; background:var(--bg); border:1px solid var(--border-light); border-radius:11px; color:var(--text);
   font-family:var(--font-body); font-size:0.92rem; padding:9px 12px; min-height:42px; }
+input::placeholder { color:var(--dim); opacity:1; }
 /* iOS geeft datum- en tijdvelden een eigen minimumbreedte, waardoor ze buiten de kaart vallen. */
 input[type=date], input[type=time], input[type=month] { -webkit-appearance:none; appearance:none; display:block; }
 input::-webkit-date-and-time-value { text-align:left; min-height:1.4em; margin:0; }
@@ -97,6 +97,8 @@ fieldset { border:none; min-width:0; }
 .badge-groen { background:rgba(111,220,174,0.16); color:var(--groen); }
 
 .chips { display:flex; gap:8px; flex-wrap:wrap; }
+.zoekbalk { display:flex; align-items:flex-end; gap:12px 16px; flex-wrap:wrap; } .zoekbalk .groei { flex:1 1 300px; max-width:520px; } .zoekbalk .hint { padding-bottom:10px; }
+.leeg .btn { margin-top:12px; }
 .tabelkaart { padding:4px 8px; gap:0; }
 table { width:100%; border-collapse:collapse; }
 thead th { text-align:left; font-size:0.8rem; font-weight:600; color:var(--dim); padding:10px; border-bottom:1px solid var(--border); }
@@ -159,4 +161,5 @@ td .sub { display:block; font-size:0.83rem; color:var(--dim); line-height:1.45; 
   table.stapel tbody td::before { content:attr(data-label); color:var(--dim); font-size:0.82rem; text-align:left; flex:none; }
 }
 @media (max-width:420px) { .kpis { gap:10px; } }
+@media (max-width:360px) { .zijbalk { padding:12px 10px; } .logo { font-size:1.2rem; } .balkacties { gap:6px; } .balkacties .btn { padding:8px 9px; font-size:0.74rem; } }
 @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
