@@ -1,5 +1,5 @@
-/* Gedeelde stijl "avondblauw" voor Dashboard, Facturen, Dagopvang en Vaste lasten.
-   Boekhouding en het factuurformulier hebben nog een eigen stijl. */
+/* Gedeelde stijl "avondblauw" voor Dashboard, Facturen, Boekhouding, Dagopvang en Vaste lasten.
+   Het factuurformulier heeft nog een eigen stijl. */
 :root { --bg:#14202b; --zij:#0e1821; --elev:#1a2833; --float:#293947; --card:#1f2c38; --border:#374a5a; --border-light:#6c869b;
         --orange:#ff8c00; --text:#f6f8fa; --muted:#bccad6; --dim:#a3b4c2; --groen:#6fdcae; --rood:#ff8674; --geel:#ffd166; --blauw:#8cc8ff;
         --creme:#fff0d9; --inkt:#2a1c08; --op-accent:#1b1206; --balk:232px;

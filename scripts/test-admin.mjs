@@ -234,6 +234,7 @@ const pot = DB.btwPot({ 2026: b26, 2027: boek(2027) }, '2027-01-02');
 gelijk('potje telt open en ingediend-onbetaald, niet voldaan', [pot.teBetalen, pot.terug], [630, 0]);
 gelijk('alleen Q4 moet nog aangegeven', pot.kwartalen.filter((k) => k.moet).map((k) => [k.jaar, k.kwartaal]), [[2026, 4]]);
 is('kwartaal van voor de start telt niet', !pot.kwartalen.some((k) => k.kwartaal === 1));
+gelijk('btwActie: aangeven, betalen of niets', [{ moet: true }, { status: 'ingediend', openstaand: true, saldo: 5 }, { status: 'ingediend', openstaand: true, saldo: -5 }, { status: 'voldaan', openstaand: false, saldo: 5 }, { status: 'open', openstaand: true, saldo: 5 }].map(DB.btwActie), ['aangeven', 'betalen', '', '', '']);
 gelijk('laatste dag van het kwartaal is nog niet afgelopen', DB.btwPot({ 2026: b26 }, '2026-12-31').kwartalen.at(-1).moet, false);
 gelijk('ook zonder omzet moet de aangifte weg', DB.btwPot({ 2026: boek(2026) }, '2026-10-01').kwartalen.map((k) => [k.kwartaal, k.moet]), [[2, true], [3, true]]);
 const punten = DB.aandacht({

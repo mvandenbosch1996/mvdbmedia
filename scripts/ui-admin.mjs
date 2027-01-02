@@ -167,6 +167,8 @@ for (const breedte of process.env.UI_BREEDTE ? [Number(process.env.UI_BREEDTE)] 
   is('laatste documenten gevuld', dash.docs.includes('2026-901'));
   await klikOp(p.page, '#jaren button:first-child');
   await bevat(p.page, '#kpi', 'Omzet 2026');
+  is('snelknop bon opent het bonformulier', await p.page.$('#snel a[href="/admin/boekhouding/?nieuw=kosten"]') !== null);
+  is('omzet en winst linken naar het getoonde boekjaar', await p.page.$$eval('#kpi a[href^="/admin/boekhouding/"]', (a) => a.length === 2 && a.every((x) => /\?jaar=\d{4}$/.test(x.href))));
   await klikOp(p.page, '[data-snel=taak]');
   is('snelknop taak zet de cursor klaar', await p.page.evaluate(() => document.activeElement.id) === 'todo-tekst');
   await p.page.type('#todo-tekst', `Offerte nabellen ${breedte}`);
@@ -206,7 +208,7 @@ for (const breedte of process.env.UI_BREEDTE ? [Number(process.env.UI_BREEDTE)] 
   await controleer(p, `facturen-${breedte}`);
   await p.page.close();
 
-  // Bestaande pagina's: factuurformulier (topbalk gewijzigd) en boekhouding (ongewijzigd)
+  // Bestaande pagina's: factuurformulier en boekhouding (uitgebreid getest in ui-boekhouding.mjs)
   for (const [route, naam] of [['/admin/factuur/', 'factuur'], ['/admin/boekhouding/', 'boekhouding']]) {
     p = await open(route, breedte);
     const info = await p.page.evaluate(() => ({ csp: window.__csp, over: document.documentElement.scrollWidth - document.documentElement.clientWidth }));

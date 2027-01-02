@@ -26,13 +26,20 @@ seed('kosten.opslaan', { datum: d(9, 2), omschrijving: 'Verzekering', netto: 80,
 seed('kosten.opslaan', { datum: d(4, 2), omschrijving: '=SOM(A1)', netto: 10, btw: 2.1, bedrijf: 'Kampr' });
 boek.aangiften[1] = { ingediend: true, voldaan: true, datum: d(4, 20), omzetNetto: 1250.5, btwOmzet: 262.61, voorbelasting: 0, kostenNetto: 0, notitie: '' };
 
+// Vorig boekjaar met een niet-ingediend Q4, voor de melding en de knop naar dat jaar.
+const vorig = V.leegBoek(JAAR - 1);
+V.pasToe(vorig, 'omzet.opslaan', { item: { datum: `${JAAR - 1}-11-10`, omschrijving: 'Opdracht vorig jaar', klant: 'Testklant', netto: 1000, tarief: 21, bedrijf: 'MVDBmedia' } });
+for (const q of [1, 2, 3]) vorig.aangiften[q] = { ingediend: true, voldaan: true, datum: '', omzetNetto: 0, btwOmzet: 0, voorbelasting: 0, kostenNetto: 0, notitie: '' };
+const HEEFT_VORIG = JAAR - 1 >= 2026;
+const boekVan = (jaar) => (Number(jaar) === JAAR - 1 ? vorig : boek);
+
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
 const failures = [];
 const is = (naam, ok, extra = '') => { if (!ok) { failures.push(naam); console.log(`  ✗ ${naam} ${extra}`); } };
 const gelijk = (naam, a, b) => is(naam, a === b, `(was ${JSON.stringify(a)}, verwacht ${JSON.stringify(b)})`);
 
 const browser = await puppeteer.launch({ headless: true, args: ['--no-sandbox'] });
-async function nieuwePagina(breedte) {
+async function nieuwePagina(breedte, zoek = '') {
   const page = await browser.newPage();
   await page.setViewport({ width: breedte, height: 1000 });
   const problemen = [];
@@ -47,9 +54,9 @@ async function nieuwePagina(breedte) {
     const u = new URL(req.url());
     const respond = (status, body, type = 'application/json') => req.respond({ status, contentType: type, body, headers: { 'Content-Security-Policy': CSP } });
     if (u.pathname === '/api/boekhouding') {
-      if (req.method() === 'GET') return respond(200, JSON.stringify({ boek }));
+      if (req.method() === 'GET') return respond(200, JSON.stringify({ boek: boekVan(u.searchParams.get('jaar')) }));
       const body = JSON.parse(req.postData() || '{}');
-      const res = V.pasToe(boek, String(body.actie || ''), body);
+      const res = V.pasToe(boekVan(body.jaar), String(body.actie || ''), body);
       return res.ok ? respond(200, JSON.stringify({ boek: res.boek, info: res.info })) : respond(res.status || 400, JSON.stringify({ error: res.error }));
     }
     if (u.pathname === '/api/bon' && req.method() === 'POST') return respond(200, JSON.stringify({ url: BON }));
@@ -59,19 +66,33 @@ async function nieuwePagina(breedte) {
     if (!file.startsWith(ROOT) || !fs.existsSync(file)) return respond(404, 'nee', 'text/plain');
     req.respond({ status: 200, contentType: MIME[path.extname(file)] || 'application/octet-stream', body: fs.readFileSync(file), headers: { 'Content-Security-Policy': CSP } });
   });
-  await page.goto('http://test.local/admin/boekhouding/', { waitUntil: 'networkidle0' });
+  await page.goto('http://test.local/admin/boekhouding/' + zoek, { waitUntil: 'networkidle0' });
   try { await page.waitForSelector('#kwartalen .kw', { timeout: 6000 }); } catch (e) { console.log('RENDER FOUT', problemen, await page.evaluate(() => window.__csp)); throw e; }
   return { page, problemen };
 }
 const tekst = (page, sel) => page.$eval(sel, (e) => e.textContent.replace(/\s+/g, ' ').trim());
 const aantalRijen = (page, id) => page.$$eval(`#${id} tr`, (r) => r.length);
 const kies = async (page, bedrijf) => { await page.click(`#bedrijf-filter [data-bedrijf="${bedrijf}"]`); };
+// Eerst naar het midden scrollen: onderin het scherm ligt op de telefoon het menu over de pagina.
+const klikOp = async (page, sel) => { await page.$eval(sel, (e) => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await page.click(sel); };
 const shot = async (page, naam) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, naam + '.png'), fullPage: true }); };
 
 // ===== desktop =====
 {
   const { page, problemen } = await nieuwePagina(1440);
   await shot(page, 'dashboard-1440');
+
+  // 0. menu en stijl
+  gelijk('menu: boekhouding is de huidige pagina', await page.$eval('.hoofdnav [aria-current=page]', (e) => e.getAttribute('href')), '/admin/boekhouding/');
+  gelijk('geen inline stijl of script', await page.$$eval('script:not([src]), style, [style], [onclick]', (e) => e.length), 0);
+  gelijk('desktop: geen horizontale overflow', await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0);
+  for (const b of [1440, 1370, 1120]) {
+    await page.setViewport({ width: b, height: 1000 });
+    const over = await page.$eval('#winst-overzicht .scroll', (e) => e.scrollWidth - e.clientWidth);
+    is(`winst per onderneming past bij ${b}px`, over <= 0, `(${over}px afgekapt)`);
+  }
+  await page.setViewport({ width: 1440, height: 1000 });
+  gelijk('lange lijsten worden niet afgekapt', await page.$eval('#paneel-kosten .scroll', (e) => getComputedStyle(e).maxHeight), 'none');
 
   // 2. btw-reservering
   const res = await tekst(page, '#reservering');
@@ -122,6 +143,7 @@ const shot = async (page, naam) => { if (SHOTS) await page.screenshot({ path: pa
 
   // 3. vergelijking
   const kop = await tekst(page, '#vergelijk-kosten h3');
+  is('kwartaalkop loopt over de hele tabel', await page.$eval('#vergelijk-kosten tr.kw-kop th', (e) => e.offsetWidth >= e.closest('table').offsetWidth - 2));
   is('vergelijking standaard kwartaal', kop.startsWith('Kwartaalvergelijking'), kop);
   gelijk('vergelijking standaard per onderneming: 4 koppen + 12 rijen', await page.$$eval('#vergelijk-kosten tbody tr', (r) => r.length), 16);
   is('winstblok zichtbaar met 3 rijen', (await page.$$eval('#winst-overzicht tbody tr', (r) => r.length)) === 3);
@@ -176,6 +198,10 @@ const shot = async (page, naam) => { if (SHOTS) await page.screenshot({ path: pa
   is('checklist deelfilter: geen vinkjes + uitleg', (await page.$('.kw [data-check]')) === null && (await tekst(page, '.kw .checklist')).includes('beide handelsnamen'));
   await kies(page, 'alles');
 
+  await page.click('#tab-ib');
+  await shot(page, 'ib-1440');
+  await page.click('#tab-btw');
+
   // 5. export
   await page.evaluate(() => {
     window.__blobs = [];
@@ -217,6 +243,75 @@ const shot = async (page, naam) => { if (SHOTS) await page.screenshot({ path: pa
   await page.close();
 }
 
+// ===== knop naar het vorige jaar, met openstaande btw =====
+if (HEEFT_VORIG) {
+  const { page, problemen } = await nieuwePagina(1440);
+  const jaarNu = () => page.$eval('#jaar-select', (e) => Number(e.value));
+  gelijk('opent op het lopende jaar', await jaarNu(), JAAR);
+  await page.waitForSelector('#vorig-jaar:not([hidden])', { timeout: 5000 });
+  is('melding noemt Q4 van vorig jaar', (await tekst(page, '#vorig-jaar')).includes(`btw open in ${JAAR - 1}`) && (await tekst(page, '#vorig-jaar')).includes('Q4 aangeven'), await tekst(page, '#vorig-jaar'));
+  await shot(page, 'vorigjaar-1440');
+  await page.click('#vorig-jaar [data-openjaar]');
+  await page.waitForFunction(() => document.querySelector('#tbody-omzet').textContent.includes('Opdracht vorig jaar'), { timeout: 5000 });
+  gelijk('knop opent vorig jaar', await jaarNu(), JAAR - 1);
+  gelijk('adres onthoudt het jaar', new URL(page.url()).search, `?jaar=${JAAR - 1}`);
+  is('melding weg in het vorige jaar zelf', await page.$eval('#vorig-jaar', (e) => e.hidden));
+  await page.click('.kw [data-status="ingediend"][data-kw="4"]');
+  await page.waitForFunction(() => document.querySelector('.kw[aria-label="Kwartaal 4"] .badge').textContent === 'Ingediend', { timeout: 5000 });
+  gelijk('status opgeslagen in het vorige jaar', [vorig.aangiften[4]?.ingediend, boek.aangiften[4]?.ingediend].join(), 'true,');
+  await page.select('#jaar-select', String(JAAR));
+  await page.waitForFunction(() => document.querySelector('#vorig-jaar').textContent.includes('Q4 betalen'), { timeout: 5000 });
+  await page.select('#jaar-select', String(JAAR - 1));
+  await page.waitForSelector('.kw [data-status="voldaan"][data-kw="4"]');
+  await page.click('.kw [data-status="voldaan"][data-kw="4"]');
+  await page.waitForFunction(() => document.querySelector('.kw[aria-label="Kwartaal 4"] .badge')?.textContent === 'Voldaan', { timeout: 5000 });
+  await page.select('#jaar-select', String(JAAR));
+  await page.waitForFunction(() => document.querySelector('#tbody-omzet').textContent.includes('Vellinga'), { timeout: 5000 });
+  is('geen melding meer als alles voldaan is', await page.$eval('#vorig-jaar', (e) => e.hidden));
+  is('geen JS/console-fouten (vorig jaar)', problemen.length === 0, problemen.join(' | '));
+  await page.close();
+
+  const direct = await nieuwePagina(1440, `?jaar=${JAAR - 1}`);
+  is('?jaar= opent dat boekjaar', (await tekst(direct.page, '#tbody-omzet')).includes('Opdracht vorig jaar'));
+  await direct.page.close();
+  const fout = await nieuwePagina(1440, '?jaar=1999');
+  gelijk('onbekend jaar valt terug op het lopende jaar', await fout.page.$eval('#jaar-select', (e) => Number(e.value)), JAAR);
+  await fout.page.close();
+}
+
+// ===== snelknop Bon vanaf het dashboard =====
+{
+  const { page } = await nieuwePagina(390, '?nieuw=kosten');
+  await page.waitForSelector('#form-kosten:not([hidden])', { timeout: 5000 });
+  is('bonformulier open op het tabblad Kosten', await page.$eval('#paneel-kosten', (e) => !e.hidden) && await page.evaluate(() => document.activeElement.id) === 'ko-omschrijving');
+  await shot(page, 'bon-390');
+  const voor = boek.kosten.length;
+  await page.type('#ko-omschrijving', 'Testbon');
+  await page.type('#ko-netto', '100');
+  gelijk('btw automatisch ingevuld', await page.$eval('#ko-btw', (e) => e.value), '21.00');
+  await klikOp(page, '#ko-opslaan');
+  await page.waitForFunction(() => document.querySelector('#tbody-kosten').textContent.includes('Testbon'), { timeout: 5000 });
+  gelijk('bon opgeslagen', boek.kosten.length, voor + 1);
+  gelijk('verversen opent het formulier niet opnieuw', new URL(page.url()).searchParams.get('nieuw'), null);
+  await page.close();
+}
+
+// ===== afdruk: licht, zonder menu =====
+{
+  const { page } = await nieuwePagina(1440);
+  await page.evaluate(() => { window.print = () => {}; });
+  await page.click('[data-actie="export-pdf"]');
+  await page.emulateMediaType('print');
+  const druk = await page.evaluate(() => ({
+    menu: getComputedStyle(document.getElementById('zijbalk')).display, marge: getComputedStyle(document.body).paddingLeft,
+    achter: getComputedStyle(document.documentElement).backgroundColor, inkt: getComputedStyle(document.body).color,
+  }));
+  gelijk('afdruk: geen menu, geen menumarge, wit met donkere tekst', JSON.stringify(druk), JSON.stringify({ menu: 'none', marge: '0px', achter: 'rgb(255, 255, 255)', inkt: 'rgb(17, 17, 17)' }));
+  if (SHOTS) await page.pdf({ path: path.join(SHOTS, 'afdruk.pdf'), format: 'A4', printBackground: true });
+  await shot(page, 'afdruk');
+  await page.close();
+}
+
 // ===== mobiel =====
 {
   const { page, problemen } = await nieuwePagina(390);
@@ -227,24 +322,25 @@ const shot = async (page, naam) => { if (SHOTS) await page.screenshot({ path: pa
     const k = await page.$eval('#' + id + ' .scroll', (e) => e.scrollWidth - e.clientWidth);
     is('mobiel ' + id + ': alle kolommen zichtbaar', k <= 0, '(' + k + 'px afgekapt)');
   }
-  await page.click('#tab-kosten');
+  await klikOp(page, '#tab-kosten');
   gelijk('mobiel kosten: geen horizontale overflow', await overflow(), 0);
   await shot(page, 'kosten-390');
+  is('mobiel kosten: omschrijving breekt niet per letter af', await page.$$eval('#tbody-kosten td[data-label=Omschrijving]', (c) => c.every((e) => e.offsetHeight < 90)));
   const ks = await page.$eval('#vergelijk-kosten .scroll', (e) => e.scrollWidth - e.clientWidth);
   is('mobiel vergelijking per onderneming: alle kolommen zichtbaar', ks <= 0, '(' + ks + 'px afgekapt)');
-  await page.click('#paneel-kosten [data-filter="3"]');
+  await klikOp(page, '#paneel-kosten [data-filter="3"]');
   const kq = await page.$eval('#vergelijk-kosten .scroll', (e) => e.scrollWidth - e.clientWidth);
   is('mobiel Q3-filter per onderneming: alle kolommen zichtbaar', kq <= 0, '(' + kq + 'px afgekapt)');
   gelijk('mobiel Q3-filter: geen overflow', await overflow(), 0);
-  await page.click('#paneel-kosten [data-filter="0"]');
-  await page.click('#vergelijk-kosten [data-periode="maand"]');
+  await klikOp(page, '#paneel-kosten [data-filter="0"]');
+  await klikOp(page, '#vergelijk-kosten [data-periode="maand"]');
   gelijk('mobiel vergelijking maand: geen overflow', await overflow(), 0);
   const afgekapt = await page.$eval('#vergelijk-kosten .scroll', (e) => e.scrollWidth - e.clientWidth);
   is('mobiel vergelijking: alle kolommen zichtbaar', afgekapt <= 0, `(${afgekapt}px afgekapt)`);
-  await page.click('#tab-omzet');
+  await klikOp(page, '#tab-omzet');
   gelijk('mobiel omzet: geen horizontale overflow', await overflow(), 0);
   await shot(page, 'omzet-390');
-  await page.click('#tab-btw');
+  await klikOp(page, '#tab-btw');
   gelijk('mobiel btw+export+checklist: geen overflow', await overflow(), 0);
   await shot(page, 'btw-390');
   is('geen CSP-violations (mobiel)', (await page.evaluate(() => window.__csp)).length === 0);

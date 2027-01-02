@@ -24,6 +24,7 @@
   // ---------- begroeting ----------
   $("snel").innerHTML =
     `<a href="/admin/factuur/">${icoon("plus")}Factuur of offerte</a>` +
+    `<a href="/admin/boekhouding/?nieuw=kosten">${icoon("plus")}Bon</a>` +
     `<button type="button" data-snel="afspraak">${icoon("plus")}Afspraak</button>` +
     `<button type="button" data-snel="taak">${icoon("plus")}Taak</button>`;
   function renderGroet() {
@@ -54,8 +55,7 @@
       return { kleur: "koraal", ico: "poot", href: "/admin/dagopvang/#betalen", titel: "Dagopvang betalen", sub: `<span>${esc(postNaam(x.post))}${meer}. </span>${termijn(x, nu)}` };
     }
     if (x.soort === "aangifte" || x.soort === "btw-betalen") {
-      const ander = x.jaar !== Math.max(2026, Number(nu.slice(0, 4))) ? `<span>. Kies daar boekjaar ${x.jaar}</span>` : "";
-      return { kleur: "oranje", ico: "klok", href: "/admin/boekhouding/", titel: `Btw ${x.soort === "aangifte" ? "aangeven" : "betalen"}, Q${x.kwartaal} ${x.jaar}`, sub: termijn(x, nu) + ander };
+      return { kleur: "oranje", ico: "klok", href: `/admin/boekhouding/?jaar=${x.jaar}`, titel: `Btw ${x.soort === "aangifte" ? "aangeven" : "betalen"}, Q${x.kwartaal} ${x.jaar}`, sub: termijn(x, nu) };
     }
     if (x.soort === "taken") return { kleur: "koraal", ico: "vink", href: "#todo-titel", titel: meervoud(x.aantal, "taak is te laat", "taken zijn te laat"), sub: `<span>${esc(x.tekst)}, was ${dagMaand(x.datum)}</span>` };
     return { kleur: "geel", ico: "document", href: "/admin/facturen/", titel: meervoud(x.aantal, "offerte staat open", "offertes staan open"), sub: `<span>Incl. btw${x.datum ? `, oudste van ${dagMaand(x.datum)}` : ""}</span>` };
@@ -92,9 +92,10 @@
     }
     if (lasten) over = [euro(lasten.totaal.over.perMaand), `${euro(lasten.totaal.inkomsten.perMaand)} in, ${euro(lasten.totaal.lasten.perMaand)} uit`, lasten.totaal.over.perMaand < 0 ? "rood" : ""];
     const naam = boeken ? " " + jaar : "";
+    const boekLink = "/admin/boekhouding/" + (boeken ? "?jaar=" + jaar : "");
     zetHtml($("kpi"),
-      kpi("Omzet" + naam, ...omzet, "", "/admin/boekhouding/", "oranje") +
-      kpi("Winst" + naam, winst[0], winst[1], winst[2], "/admin/boekhouding/", "mint") +
+      kpi("Omzet" + naam, ...omzet, "", boekLink, "oranje") +
+      kpi("Winst" + naam, winst[0], winst[1], winst[2], boekLink, "mint") +
       kpi("Dagopvang open", op[0], op[1], op[2], "/admin/dagopvang/", "blauw") +
       kpi("Privé over per maand", over[0], over[1], over[2], "/admin/vaste-lasten/", "koraal"));
   }
@@ -129,7 +130,7 @@
   function renderPot() {
     if (!boeken) { $("pot").innerHTML = `<p class="leeg${mislukt.has("boeken") ? " fout" : ""}">${mislukt.has("boeken") ? "Kon de btw niet laden." : "Laden"}</p>`; return; }
     const pot = D.btwPot(boeken, vandaag());
-    const eerste = pot.kwartalen.find((k) => k.moet || (k.status === "ingediend" && k.openstaand && k.saldo > 0));
+    const eerste = pot.kwartalen.find((k) => D.btwActie(k));
     // De laatste vier, met in elk geval het kwartaal dat als eerste aan de beurt is.
     const zichtbaar = pot.kwartalen.filter((k, i, alle) => k === eerste || i >= alle.length - 4);
     $("pot").innerHTML = `<div class="potbedrag"><strong>${euro(pot.teBetalen)}</strong><span>opzij zetten${pot.terug ? `, ${euro(pot.terug)} krijg je terug` : ""}</span></div>` +

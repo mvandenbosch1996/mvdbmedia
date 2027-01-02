@@ -44,6 +44,9 @@
     return { teBetalen: teBetalen / 100, terug: terug / 100, kwartalen };
   }
 
+  // Wat er met een kwartaal moet gebeuren: "aangeven", "betalen" of "" (niets, loopt nog of geld terug).
+  const btwActie = (k) => (k.moet ? "aangeven" : k.status === "ingediend" && k.openstaand && k.saldo > 0 ? "betalen" : "");
+
   // Wat nu aandacht vraagt, dringendste eerst. Een bron die nog niet geladen is, wordt overgeslagen.
   // Uitkomst: { soort, laat, datum, bedrag, ... }; de teksten maakt dashboard.js.
   function aandacht({ pot, opvang, docs, todos, totaalVan }, nu) {
@@ -51,8 +54,8 @@
     const eerste = opvang?.eerstvolgende;
     if (eerste) uit.push({ soort: "opvang", laat: eerste.status === "te_laat", datum: eerste.vervaldatum, bedrag: opvang.bedrag, aantal: opvang.aantal, post: eerste });
     for (const k of pot?.kwartalen || []) {
-      const betalen = k.status === "ingediend" && k.openstaand && k.saldo > 0;
-      if (k.moet || betalen) uit.push({ soort: k.moet ? "aangifte" : "btw-betalen", laat: k.deadline < nu, datum: k.deadline, bedrag: k.saldo, jaar: k.jaar, kwartaal: k.kwartaal });
+      const actie = btwActie(k);
+      if (actie) uit.push({ soort: actie === "aangeven" ? "aangifte" : "btw-betalen", laat: k.deadline < nu, datum: k.deadline, bedrag: k.saldo, jaar: k.jaar, kwartaal: k.kwartaal });
     }
     const laat = (todos || []).filter((t) => !t.klaar && t.deadline && t.deadline < nu).sort((a, b) => a.deadline.localeCompare(b.deadline));
     if (laat.length) uit.push({ soort: "taken", laat: true, datum: laat[0].deadline, aantal: laat.length, tekst: laat[0].tekst });
@@ -82,7 +85,7 @@
     };
   }
 
-  const api = { plusDagen, dagenTot, standaardJaar, btwPot, aandacht, planning };
+  const api = { plusDagen, dagenTot, standaardJaar, btwPot, btwActie, aandacht, planning };
   if (node) module.exports = api;
   else root.DashboardData = api;
 })(typeof self !== "undefined" ? self : this);

@@ -3,11 +3,11 @@
 (function () {
   "use strict";
 
+  const { $, esc, euro, datumNl, vandaag: vandaagIso, toon, verzoek, kpi, icoon } = window.Beheer;
   const B = window.Belasting;
   const T = window.BoekTools;
-  const nu = new Date();
-  const huidigJaar = nu.getFullYear();
-  const vandaagIso = () => new Date(nu.getTime() - nu.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const D = window.DashboardData;
+  const huidigJaar = Number(vandaagIso().slice(0, 4));
 
   const state = {
     jaar: Math.max(2026, huidigJaar),
@@ -25,43 +25,21 @@
     voorStartHandmatig: false,
   };
 
-  const $ = (id) => document.getElementById(id);
-  const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-  const fmtEuro = new Intl.NumberFormat("nl-NL", { style: "currency", currency: "EUR" });
-  const euro = (n) => fmtEuro.format(Number(n) || 0);
+  let vorigBoek = null; // vorig boekjaar, alleen voor de melding over openstaande btw
+
   const fmtEuroHeel = new Intl.NumberFormat("nl-NL", { style: "currency", currency: "EUR", maximumFractionDigits: 0, minimumFractionDigits: 0 });
   const euroHeel = (n) => fmtEuroHeel.format(Number(n) || 0);
   const pct = (n) => (n * 100).toLocaleString("nl-NL", { maximumFractionDigits: 2 }) + "%";
-  const datumNl = (iso) => (iso ? new Date(iso + "T00:00:00").toLocaleDateString("nl-NL", { day: "numeric", month: "short", year: "numeric" }) : "");
   const MAANDEN = ["jan – mrt", "apr – jun", "jul – sep", "okt – dec"];
 
   // ---------- melding & api ----------
-  let meldTimer;
-  function toon(tekst, soort) {
-    const m = $("melding");
-    m.textContent = tekst;
-    m.className = "melding " + (soort || "ok");
-    m.hidden = false;
-    clearTimeout(meldTimer);
-    meldTimer = setTimeout(() => { m.hidden = true; }, soort === "fout" ? 8000 : 4000);
-  }
-
-  async function verzoek(url, opties) {
-    const res = await fetch(url, opties);
-    if (res.status === 401) { location.href = "/admin/login/"; throw new Error("Niet ingelogd."); }
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || "Er ging iets mis.");
-    return data;
-  }
-
   async function opslaan(actie, extra) {
     const data = await verzoek("/api/boekhouding", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ jaar: state.jaar, actie, ...extra }),
     });
-    state.boek = data.boek;
-    render();
+    zetBoek(data.boek);
     return data;
   }
 
@@ -69,11 +47,33 @@
     try { return await fn(); } catch (e) { toon(e.message || "Er ging iets mis.", "fout"); return null; }
   }
 
-  async function laad() {
-    const data = await probeer(() => verzoek("/api/boekhouding?jaar=" + state.jaar));
-    if (!data) return;
-    state.boek = data.boek;
+  function zetBoek(boek) {
+    if (boek.jaar === huidigJaar - 1) vorigBoek = boek;
+    if (boek.jaar !== state.jaar) { renderVorigJaar(); return; } // antwoord van een jaar dat niet meer in beeld is
+    state.boek = boek;
     render();
+  }
+  async function laad() {
+    const jaar = state.jaar;
+    const data = await probeer(() => verzoek("/api/boekhouding?jaar=" + jaar));
+    if (!data) return false;
+    zetBoek(data.boek);
+    return jaar === state.jaar;
+  }
+  async function laadVorigJaar() {
+    if (vorigBoek || huidigJaar - 1 < 2026 || state.jaar !== huidigJaar) return;
+    const data = await probeer(() => verzoek("/api/boekhouding?jaar=" + (huidigJaar - 1)));
+    if (data && !vorigBoek) { vorigBoek = data.boek; renderVorigJaar(); }
+  }
+  function kiesJaar(jaar) {
+    state.jaar = jaar;
+    state.boek = null;
+    $("jaar-select").value = String(jaar);
+    history.replaceState(null, "", "?jaar=" + jaar); // verversen houdt het gekozen jaar vast
+    for (const f of ["form-omzet", "form-kosten", "form-aangifte"]) $(f).hidden = true;
+    renderVorigJaar();
+    laadVorigJaar();
+    return laad();
   }
 
   // ---------- afgeleide waarden ----------
@@ -118,6 +118,7 @@
   function render() {
     if (!state.boek) return;
     const c = berekeningen();
+    renderVorigJaar();
     renderKpi(c);
     renderReservering(c);
     renderWinstOverzicht();
@@ -133,6 +134,22 @@
     renderKosten();
     renderVergelijking("omzet");
     renderVergelijking("kosten");
+  }
+
+  // ---------- melding: btw over het vorige boekjaar ----------
+  function renderVorigJaar() {
+    const nu = vandaagIso();
+    const open = state.jaar === huidigJaar && vorigBoek
+      ? D.btwPot({ [huidigJaar - 1]: vorigBoek }, nu).kwartalen.filter((k) => D.btwActie(k)) : [];
+    const el = $("vorig-jaar");
+    el.hidden = !open.length;
+    if (!open.length) { el.innerHTML = ""; return; }
+    const regels = open.map((k) => {
+      const dag = datumNl(k.deadline, { day: "numeric", month: "long" });
+      return `Q${k.kwartaal} ${D.btwActie(k)}, ` + (k.deadline < nu ? `<span class="laat">te laat, was ${dag}</span>` : `uiterlijk ${dag}`);
+    });
+    el.innerHTML = `<span class="teken">${icoon("klok")}</span><div class="wat"><b>Er staat nog btw open in ${huidigJaar - 1}</b><span>${regels.join(" · ")}</span></div>` +
+      `<button class="btn" type="button" data-openjaar="${huidigJaar - 1}">Open boekjaar ${huidigJaar - 1}</button>`;
   }
 
   // ---------- btw-reservering (dashboard) ----------
@@ -219,8 +236,8 @@
     $("winst-overzicht").innerHTML =
       `<div class="vergelijk-kop"><h2>Omzet &amp; winst per onderneming ${state.jaar}</h2></div>` +
       `<div class="scroll"><table class="compact"><caption class="vh">Omzet, kosten en winst per onderneming, excl. btw</caption>` +
-      `<thead><tr><th>Onder&shy;neming</th><th class="r">Omzet<span class="mob-weg"> excl. btw</span></th><th class="r">Kosten<span class="mob-weg"> excl. btw</span></th><th class="r">Winst</th><th class="r">Marge</th></tr></thead>` +
-      `<tbody>${rijen}</tbody></table></div>` +
+      `<thead><tr><th>Onder&shy;neming</th><th class="r">Omzet</th><th class="r">Kosten</th><th class="r">Winst</th><th class="r">Marge</th></tr></thead>` +
+      `<tbody>${rijen}</tbody></table></div><p class="hint">Bedragen excl. btw.</p>` +
       (w.sluitend ? "" : `<p class="hint">Let op: MVDBmedia en Kampr samen wijken af van het totaal, omdat een kwartaal uit een ingediende aangifte komt (geldt voor beide bedrijven samen).</p>`);
   }
 
@@ -287,7 +304,7 @@
   }
 
   function renderKpi({ jaar, ib }) {
-    const sfx = isDeel() ? " · " + esc(state.bedrijf) : "";
+    const sfx = isDeel() ? " · " + state.bedrijf : "";
     const kq = huidigKwartaal();
     const k = jaar.kwartalen[kq - 1];
     const s = saldoTekst(k.saldo);
@@ -300,18 +317,12 @@
     const extra = Number(state.boek.instellingen.extraWinst) || 0;
 
     $("kpi").innerHTML =
-      `<div class="kpi"><div class="kpi-label">Btw Q${kq} ${state.jaar} · ${s.label}${sfx}</div>` +
-        `<div class="kpi-waarde ${s.klasse}">${euro(Math.abs(k.saldo))}</div><div class="kpi-sub">${esc(sub)}</div></div>` +
-      `<div class="kpi"><div class="kpi-label">Totale omzet ${state.jaar}${sfx}</div>` +
-        `<div class="kpi-waarde">${euro(jaar.omzetNetto)}</div><div class="kpi-sub">excl. btw</div></div>` +
-      `<div class="kpi"><div class="kpi-label">Geschatte winst${sfx}</div>` +
-        `<div class="kpi-waarde ${winstKlasse}">${euro(jaar.winst)}</div><div class="kpi-sub">omzet − kosten (${euro(jaar.kostenNetto)})</div></div>` +
+      kpi(`Btw Q${kq} ${state.jaar} · ${s.label}${sfx}`, euro(Math.abs(k.saldo)), sub, s.klasse, "", "geel") +
+      kpi(`Totale omzet ${state.jaar}${sfx}`, euro(jaar.omzetNetto), "excl. btw", "", "", "oranje") +
+      kpi("Geschatte winst" + sfx, euro(jaar.winst), `omzet − kosten (${euro(jaar.kostenNetto)})`, winstKlasse, "", "mint") +
       (ib
-        ? `<div class="kpi"><div class="kpi-label">Indicatie inkomstenbelasting</div>` +
-          `<div class="kpi-waarde">${euro(ib.inkomstenbelasting)}</div>` +
-          `<div class="kpi-sub">+ Zvw ${euro(ib.zvw)} · totaal ${euro(ib.totaal)}${extra ? " (incl. prognose)" : ""}</div></div>`
-        : `<div class="kpi"><div class="kpi-label">Indicatie inkomstenbelasting${sfx}</div>` +
-          `<div class="kpi-waarde">—</div><div class="kpi-sub">Berekend over het totaal van beide handelsnamen. Kies 'Alles'.</div></div>`);
+        ? kpi("Indicatie inkomstenbelasting", euro(ib.inkomstenbelasting), `+ Zvw ${euro(ib.zvw)} · totaal ${euro(ib.totaal)}${extra ? " (incl. prognose)" : ""}`, "", "", "blauw")
+        : kpi("Indicatie inkomstenbelasting" + sfx, "—", "Berekend over het totaal van beide handelsnamen. Kies 'Alles'.", "", "", "blauw"));
   }
 
   function kwartaalKaart(k, huidig, start) {
@@ -919,6 +930,7 @@
     if (!el) return;
 
     if (el.dataset.tab) return kiesTab(el.dataset.tab);
+    if (el.dataset.openjaar) { kiesJaar(Number(el.dataset.openjaar)); $("jaar-select").focus(); return; }
     if (el.dataset.filter !== undefined && el.dataset.tabel) {
       state.filter[el.dataset.tabel] = Number(el.dataset.filter);
       state.heelJaar[el.dataset.tabel] = false;
@@ -1136,12 +1148,7 @@
     probeer(() => opslaan("instellingen.opslaan", { instellingen })).then((r) => { if (r) toon("Uitgangspunten opgeslagen."); });
   });
 
-  $("jaar-select").addEventListener("change", () => {
-    state.jaar = Number($("jaar-select").value);
-    state.boek = null;
-    for (const f of ["form-omzet", "form-kosten", "form-aangifte"]) $(f).hidden = true;
-    laad();
-  });
+  $("jaar-select").addEventListener("change", () => kiesJaar(Number($("jaar-select").value)));
 
   const bedrijfFilter = $("bedrijf-filter");
   bedrijfFilter.addEventListener("click", (e) => {
@@ -1159,15 +1166,13 @@
     kiesBedrijf(opties[n], true);
   });
 
-  $("logout-knop").addEventListener("click", async () => {
-    await fetch("/api/logout", { method: "POST" });
-    location.href = "/admin/login/";
-  });
-
   // ---------- start ----------
   const jaren = [];
   for (let j = 2026; j <= Math.max(2026, huidigJaar); j++) jaren.push(j);
-  $("jaar-select").innerHTML = jaren.map((j) => `<option value="${j}"${j === state.jaar ? " selected" : ""}>${j}</option>`).join("");
+  $("jaar-select").innerHTML = jaren.map((j) => `<option value="${j}">${j}</option>`).join("");
+  // Vanaf het dashboard: ?jaar=2026 opent dat boekjaar, ?nieuw=kosten meteen het bonformulier.
+  const vraag = new URLSearchParams(location.search);
+  const gevraagdJaar = Number(vraag.get("jaar"));
   try {
     const opgeslagen = localStorage.getItem("boek-bedrijf");
     if (opgeslagen && B.BEDRIJVEN.includes(opgeslagen)) state.bedrijf = opgeslagen;
@@ -1176,5 +1181,7 @@
     $("type-" + tabel).innerHTML = types.map((t) => `<option value="${t.sleutel}">${t.label}</option>`).join("");
   }
   syncBedrijfKnoppen();
-  laad();
+  kiesJaar(jaren.includes(gevraagdJaar) ? gevraagdJaar : state.jaar).then((ok) => {
+    if (ok && vraag.get("nieuw") === "kosten") { kiesTab("kosten"); openKostenForm(null); }
+  });
 })();
