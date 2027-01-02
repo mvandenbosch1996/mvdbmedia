@@ -23,7 +23,7 @@
 
   // ---------- begroeting ----------
   $("snel").innerHTML =
-    `<a href="/admin/factuur/">${icoon("plus")}Factuur of offerte</a>` +
+    `<a href="/admin/factuur/?nieuw=1">${icoon("plus")}Factuur of offerte</a>` +
     `<a href="/admin/boekhouding/?nieuw=kosten">${icoon("plus")}Bon</a>` +
     `<button type="button" data-snel="afspraak">${icoon("plus")}Afspraak</button>` +
     `<button type="button" data-snel="taak">${icoon("plus")}Taak</button>`;

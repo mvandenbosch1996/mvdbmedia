@@ -5,6 +5,8 @@ html { scroll-padding-top:96px; }
 .actiebalk { position:sticky; top:0; z-index:10; display:flex; align-items:center; gap:12px 18px; flex-wrap:wrap; margin:-12px -12px 0; padding:12px;
              background:var(--bg); border-bottom:1px solid var(--border); border-radius:0 0 16px 16px; }
 .actiebalk .acties { margin-left:auto; }
+.vorig-concept { display:flex; align-items:center; justify-content:space-between; gap:12px 20px; flex-wrap:wrap; padding:14px 20px; border:1px solid rgba(255,140,0,0.55); border-radius:16px; background:var(--float); box-shadow:var(--schaduw); }
+.vorig-concept p { flex:1 1 220px; min-width:0; line-height:1.45; overflow-wrap:anywhere; } .vorig-concept span { display:block; font-size:0.88rem; color:var(--muted); }
 .layout { display:grid; grid-template-columns:minmax(0,7fr) minmax(0,5fr); gap:20px; align-items:start; }
 .form-kol { display:flex; flex-direction:column; gap:20px; min-width:0; }
 .preview-kol { position:sticky; top:92px; min-width:0; max-height:calc(100vh - 112px); overflow-y:auto; border-radius:16px; }
@@ -65,6 +67,8 @@ html { scroll-padding-top:96px; }
   .actiebalk .paginakop { display:none; }
   .actiebalk .chips { flex:1; flex-wrap:nowrap; gap:6px; } .actiebalk .chip { flex:1; padding:9px 10px; }
   .actiebalk .acties { margin:0; flex:1 1 100%; flex-wrap:nowrap; } .actiebalk .btn { flex:1 1 auto; padding:10px 8px; font-size:0.82rem; }
+  .actiebalk #leeg-knop { flex:none; padding:9px 12px; }
+  .vorig-concept { padding:14px 16px; } .vorig-concept .acties { flex:1 1 100%; } .vorig-concept .btn { flex:1; }
   .dienstgroep { grid-template-columns:minmax(0,1fr); } .dienstgroep-kop { padding:0; }
   /* Omschrijving boven, daaronder aantal, prijs en totaal. Slepen werkt niet op een aanraakscherm. */
   .regelkop, .greep { display:none; }

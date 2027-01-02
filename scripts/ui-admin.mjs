@@ -167,6 +167,7 @@ for (const breedte of process.env.UI_BREEDTE ? [Number(process.env.UI_BREEDTE)] 
   await bevat(p.page, '#kpi', 'Omzet 2026');
   is('snelknop bon opent het bonformulier', await p.page.$('#snel a[href="/admin/boekhouding/?nieuw=kosten"]') !== null);
   is('omzet en winst linken naar het getoonde boekjaar', await p.page.$$eval('#kpi a[href^="/admin/boekhouding/"]', (a) => a.length === 2 && a.every((x) => /\?jaar=\d{4}$/.test(x.href))));
+  is('snelknop factuur begint leeg', await p.page.$('#snel a[href="/admin/factuur/?nieuw=1"]') !== null);
   await klikOp(p.page, '[data-snel=taak]');
   is('snelknop taak zet de cursor klaar', await p.page.evaluate(() => document.activeElement.id) === 'todo-tekst');
   await p.page.type('#todo-tekst', `Offerte nabellen ${breedte}`);
@@ -269,6 +270,40 @@ for (const breedte of process.env.UI_BREEDTE ? [Number(process.env.UI_BREEDTE)] 
   const nieuwNr = await p.page.$eval('#f-nummer', (e) => e.value);
   is('offerte is gekoppeld aan de nieuwe factuur', /^\d{4}-\d+$/.test(nieuwNr) && (await (await api('/api/document?nummer=OFF-2026-902')).json()).doc.omgezet_naar === nieuwNr, nieuwNr);
   is('omzetknop weg bij een factuur', await p.page.$eval('#omzet-knop', (e) => e.hidden));
+
+  // Leeg beginnen: een onaf concept wordt bewaard en is terug te zetten; een gearchiveerd document niet.
+  const veld = (sel) => p.page.$eval(sel, (e) => e.value);
+  const meldingWeg = () => p.page.$eval('#vorig-concept', (e) => e.hidden);
+  const regels = () => p.page.$$eval('.regel', (l) => l.length);
+  await p.page.evaluate(() => scrollTo(0, 0));
+  await p.page.click('#leeg-knop');
+  is('leeg: nummer, klant, regels en korting weg', [await veld('#k-bedrijf'), await veld('#f-nummer'), await veld('#f-ref'), await regels(), await p.page.$eval('#korting-velden', (e) => e.hidden)].join('|') === '|||0|true');
+  await bevat(p.page, '#vorig-naam', nieuwNr);
+  await controleer(p, `factuur-leeg-${breedte}`);
+  await p.page.reload({ waitUntil: 'networkidle0' });
+  is('leeg: melding blijft na herladen', !(await meldingWeg()) && await veld('#f-nummer') === '');
+  await p.page.click('#vorig-terug');
+  is('terugzetten geeft het hele concept terug', [await veld('#f-nummer'), await veld('#k-bedrijf'), await veld('#f-ref'), await veld('#korting-waarde'), await regels(), await meldingWeg()].join('|') === `${nieuwNr}|Café De Zwaan|offerte OFF-2026-902|10|1|true`);
+  await p.page.click('#pdf-knop');
+  await p.page.waitForNetworkIdle();
+  await p.page.click('.balkacties a');
+  await wacht(p.page, () => location.search === '' && document.querySelector('#f-nummer')?.value === '' && !document.querySelector('.regel'));
+  is('nieuw document: gearchiveerde factuur wordt niet als concept bewaard', await meldingWeg());
+  await p.page.type('#k-bedrijf', 'Half af BV');
+  await p.page.reload({ waitUntil: 'networkidle0' });
+  is('verversen na nieuw document wist niets', await veld('#k-bedrijf') === 'Half af BV');
+  await p.page.click('.balkacties a');
+  await bevat(p.page, '#vorig-naam', 'Half af BV');
+  await p.page.click('#toggle-offerte');
+  await p.page.type('#k-bedrijf', 'Tweede BV');
+  await p.page.click('#vorig-terug');
+  is('terugzetten ruilt met ander onaf werk', await veld('#k-bedrijf') === 'Half af BV' && await tekst('#vorig-naam') === 'Tweede BV' && await tekst('#topbar-type') === 'Factuur');
+  await p.page.click('#vorig-terug');
+  is('en weer terug, als offerte', await veld('#k-bedrijf') === 'Tweede BV' && await tekst('#topbar-type') === 'Offerte');
+  await p.page.click('#vorig-weg');
+  is('weggooien verwijdert alleen het bewaarde concept', await meldingWeg() && await veld('#k-bedrijf') === 'Tweede BV');
+  await p.page.click('#leeg-knop');
+  is('leeg beginnen blijft in de offertestand', await tekst('#topbar-type') === 'Offerte' && await veld('#k-bedrijf') === '');
   is('factuurformulier: geen fouten', !p.problemen.length, p.problemen.join(' | '));
   await p.page.close();
 

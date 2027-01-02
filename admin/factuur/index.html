@@ -22,11 +22,20 @@
         <button class="chip" id="toggle-factuur" type="button" aria-pressed="true">Factuur</button>
         <button class="chip" id="toggle-offerte" type="button" aria-pressed="false">Offerte</button>
       </div>
+      <button class="btn btn-ghost" id="leeg-knop" type="button">Leeg beginnen</button>
       <div class="acties">
         <button class="btn btn-ghost" id="omzet-knop" type="button" hidden>Zet om naar factuur</button>
         <button class="btn btn-oranje" id="pdf-knop" type="button">Factuur genereren (PDF)</button>
       </div>
     </div>
+
+    <section class="vorig-concept" id="vorig-concept" aria-label="Bewaard concept" hidden>
+      <p><strong>Je vorige concept is bewaard</strong><span id="vorig-naam"></span></p>
+      <div class="acties">
+        <button class="btn btn-oranje" id="vorig-terug" type="button">Terugzetten</button>
+        <button class="btn btn-ghost" id="vorig-weg" type="button">Weggooien</button>
+      </div>
+    </section>
 
     <div class="layout">
       <div class="form-kol">

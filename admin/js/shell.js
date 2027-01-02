@@ -92,7 +92,7 @@
     '<div class="logo">MVDB<span>media</span></div><nav class="hoofdnav" aria-label="Beheer">' +
     MENU.map(([id, href, naam, ico, kleur]) =>
       `<a class="k-${kleur}" href="${href}"${id === balk.dataset.pagina ? ' aria-current="page"' : ""}><span class="navicoon">${icoon(ico)}</span>${naam}</a>`).join("") +
-    '</nav><div class="balkacties"><a class="btn btn-oranje" href="/admin/factuur/">Nieuw document</a>' +
+    '</nav><div class="balkacties"><a class="btn btn-oranje" href="/admin/factuur/?nieuw=1">Nieuw document</a>' +
     '<button class="btn btn-ghost" id="logout-knop" type="button">Uitloggen</button></div>';
 
   $("logout-knop").addEventListener("click", async () => {

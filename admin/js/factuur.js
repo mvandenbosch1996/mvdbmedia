@@ -64,13 +64,14 @@ const state = {
   btwVerlegd: false,
   docType: "factuur", // "factuur" | "offerte"
   omgezetNaar: null, // gezet bij het laden van een reeds-omgezette offerte
+  gearchiveerd: null, // momentopname van het document zoals het in het archief staat
 };
 
 const OPSLAG_KEY = "mvdb-factuur-concept";
 function bewaarConcept() { localStorage.setItem(OPSLAG_KEY, JSON.stringify(state)); }
-function laadConcept() {
+function laadConcept(sleutel = OPSLAG_KEY) {
   try {
-    const opgeslagen = JSON.parse(localStorage.getItem(OPSLAG_KEY));
+    const opgeslagen = JSON.parse(localStorage.getItem(sleutel));
     if (opgeslagen) {
       Object.assign(state.klant, opgeslagen.klant || {});
       Object.assign(state.factuur, opgeslagen.factuur || {});
@@ -80,6 +81,7 @@ function laadConcept() {
       state.btwVerlegd = !!opgeslagen.btwVerlegd;
       state.docType = opgeslagen.docType === "offerte" ? "offerte" : "factuur";
       state.omgezetNaar = opgeslagen.omgezetNaar || null; // behoud heromzet-guard na kale reload
+      state.gearchiveerd = opgeslagen.gearchiveerd || null;
     }
   } catch {}
 }
@@ -467,9 +469,10 @@ function huidigDocument() {
 
 async function bewaarDocument(overwrite = false) {
   try {
+    const doc = huidigDocument();
     const res = await fetch("/api/document", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ doc: huidigDocument(), overwrite }),
+      body: JSON.stringify({ doc, overwrite }),
     });
     if (res.status === 409) {
       if (confirm("Deze factuur bestaat al in het archief. Overschrijven?")) {
@@ -479,6 +482,9 @@ async function bewaarDocument(overwrite = false) {
     }
     if (!res.ok) {
       alert("Archiveren in het archief mislukt. De PDF is wél gedownload.");
+    } else {
+      state.gearchiveerd = JSON.stringify(doc);
+      bewaarConcept();
     }
     return res.ok;
   } catch {
@@ -521,7 +527,13 @@ async function laadDocument(nummer, { viaKnop = false } = {}) {
   state.btwTarief = doc.btwTarief ?? BTW_STANDAARD;
   state.btwVerlegd = !!doc.btwVerlegd;
   state.omgezetNaar = doc.omgezet_naar || null; // extra state-veld: expliciet resetten bij elk laden
-  // DOM syncen.
+  state.gearchiveerd = JSON.stringify(huidigDocument());
+  toonState();
+  return { ok: true };
+}
+
+// Zet de hele state in het formulier en bewaart hem als concept.
+function toonState() {
   document.getElementById("nummer-waarschuwing").textContent = "";
   document.querySelectorAll("[data-klant]").forEach((el) => { el.value = state.klant[el.dataset.klant] || ""; });
   document.querySelectorAll("[data-factuur]").forEach((el) => { el.value = state.factuur[el.dataset.factuur] || ""; });
@@ -530,7 +542,79 @@ async function laadDocument(nummer, { viaKnop = false } = {}) {
   const ko = document.getElementById("korting-omschrijving"); if (ko) ko.value = state.korting.omschrijving || "";
   const kt = document.querySelector('input[name=korting-type][value="' + (state.korting.type || "geen") + '"]'); if (kt) kt.checked = true;
   renderRegels(); toonKortingVelden(); pasModusToe(); bewaarConcept();
-  return { ok: true };
+}
+
+// ===================== LEEG BEGINNEN =====================
+// Een concept dat nog niet (of niet zo) in het archief staat, gaat eerst naar VORIG_KEY en is daarna terug te zetten.
+const VORIG_KEY = "mvdb-factuur-vorig";
+
+function isOnbewaard() {
+  const f = state.factuur;
+  const ingevuld = Object.values(state.klant).some((v) => String(v).trim()) || state.regels.length > 0 ||
+    f.nummer.trim() || f.referentie.trim() || state.korting.type !== "geen";
+  return !!ingevuld && state.gearchiveerd !== JSON.stringify(huidigDocument());
+}
+
+function maakLeeg(docType) {
+  state.klant = { bedrijf:"", contact:"", adres:"", postcodePlaats:"", email:"", kvkBtw:"" };
+  state.factuur = { nummer:"", datum:vandaag(), vervaldatum:docType === "offerte" ? overDertigDagen() : overVeertienDagen(), referentie:"" };
+  state.regels = [];
+  state.korting = { type:"geen", waarde:0, omschrijving:"" };
+  state.btwTarief = BTW_STANDAARD;
+  state.btwVerlegd = false;
+  state.docType = docType;
+  state.omgezetNaar = null;
+  state.gearchiveerd = null;
+  document.getElementById("klant-select").value = "";
+  document.getElementById("klant-verwijder").disabled = true;
+  document.getElementById("ophaal-nummer").value = "";
+  document.getElementById("ophaal-waarschuwing").textContent = "";
+}
+
+function vorigConcept() {
+  try { return JSON.parse(localStorage.getItem(VORIG_KEY)); } catch { return null; }
+}
+function conceptNaam(c) {
+  const k = c.klant || {};
+  return [k.bedrijf || k.contact || k.email, c.factuur && c.factuur.nummer].filter(Boolean).join(", ") || "zonder klant of nummer";
+}
+function toonVorigConcept() {
+  const vorig = vorigConcept();
+  document.getElementById("vorig-concept").hidden = !vorig;
+  if (vorig) document.getElementById("vorig-naam").textContent = conceptNaam(vorig);
+}
+
+function beginLeeg(docType) {
+  if (isOnbewaard()) {
+    const vorig = vorigConcept();
+    if (vorig && !confirm("Er is al een ouder concept bewaard (" + conceptNaam(vorig) + "). Dat vervangen door het concept dat nu openstaat (" + conceptNaam(state) + ")?")) return;
+    localStorage.setItem(VORIG_KEY, JSON.stringify(state));
+  }
+  maakLeeg(docType);
+  toonState();
+  toonVorigConcept();
+  window.scrollTo(0, 0);
+  window.Beheer.toon("Je begint met een leeg formulier.");
+}
+
+// Terugzetten ruilt om: staat er intussen ander onbewaard werk open, dan wordt dat het bewaarde concept.
+function zetVorigTerug() {
+  const huidig = isOnbewaard() ? JSON.stringify(state) : null;
+  maakLeeg("factuur");
+  laadConcept(VORIG_KEY);
+  toonState();
+  if (huidig) localStorage.setItem(VORIG_KEY, huidig); else localStorage.removeItem(VORIG_KEY);
+  toonVorigConcept();
+  document.getElementById("leeg-knop").focus();
+  window.Beheer.toon("Concept teruggezet.");
+}
+
+function gooiVorigWeg() {
+  const vorig = vorigConcept();
+  if (vorig && !confirm("Concept weggooien (" + conceptNaam(vorig) + ")? Dit kan niet ongedaan worden gemaakt.")) return;
+  localStorage.removeItem(VORIG_KEY);
+  toonVorigConcept();
+  document.getElementById("leeg-knop").focus();
 }
 
 // ===================== OMZETTEN OFFERTE → FACTUUR =====================
@@ -603,10 +687,20 @@ function init() {
     laadDocument(document.getElementById("ophaal-nummer").value, { viaKnop: true });
   });
   document.getElementById("omzet-knop").addEventListener("click", zetOmNaarFactuur);
+  document.getElementById("leeg-knop").addEventListener("click", () => beginLeeg(state.docType));
+  document.getElementById("vorig-terug").addEventListener("click", zetVorigTerug);
+  document.getElementById("vorig-weg").addEventListener("click", gooiVorigWeg);
   pasModusToe();
+  toonVorigConcept();
 
   // Deeplink vanuit de facturenlijst: /admin/factuur?doc=<nummer> opent dat document.
-  const docParam = new URLSearchParams(location.search).get("doc");
+  const params = new URLSearchParams(location.search);
+  const docParam = params.get("doc");
+  // "Nieuw document" in het menu (?nieuw=1) begint leeg. De parameter gaat weg, zodat verversen het formulier niet wist.
+  if (!docParam && params.has("nieuw")) {
+    history.replaceState(null, "", "/admin/factuur/");
+    beginLeeg("factuur");
+  }
   if (docParam) {
     laadDocument(docParam).then((res) => {
       if (!res.ok) {
