@@ -8,6 +8,7 @@ import puppeteer from 'puppeteer';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const V = await import(pathToFileURL(path.join(ROOT, 'functions/_lib/boekhouding.js')).href);
+const { default: B } = await import(pathToFileURL(path.join(ROOT, 'admin/js/belasting.js')).href);
 const SHOTS = process.argv[2] ? path.resolve(process.argv[2]) : null;
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 const JAAR = Math.max(2026, new Date().getFullYear());
@@ -31,6 +32,14 @@ const vorig = V.leegBoek(JAAR - 1);
 V.pasToe(vorig, 'omzet.opslaan', { item: { datum: `${JAAR - 1}-11-10`, omschrijving: 'Opdracht vorig jaar', klant: 'Testklant', netto: 1000, tarief: 21, bedrijf: 'MVDBmedia' } });
 for (const q of [1, 2, 3]) vorig.aangiften[q] = { ingediend: true, voldaan: true, datum: '', omzetNetto: 0, btwOmzet: 0, voorbelasting: 0, kostenNetto: 0, notitie: '' };
 const HEEFT_VORIG = JAAR - 1 >= 2026;
+// De percentages en het jaartal op het tabblad Inkomstenbelasting horen bij het gekozen boekjaar.
+async function controleerTarieven(page, jaar) {
+  const { params: p, exact, tariefjaar } = B.parameters(jaar);
+  const pct = (n) => (n * 100).toLocaleString('nl-NL', { maximumFractionDigits: 2 }) + '%';
+  const t = await page.$eval('#paneel-ib', (e) => e.textContent);
+  for (const s of [`MKB-winstvrijstelling ${pct(p.mkbVrijstelling)}`, `Bijdrage Zvw ${pct(p.zvw.perc)}`, `bedragen ${tariefjaar}`, `(${pct(p.schijven[0].tarief)} in de eerste schijf)`]) is(`tarieven ${jaar}: "${s}"`, t.includes(s));
+  gelijk(`waarschuwing alleen zonder eigen tarieven (${jaar})`, await page.$eval('#ib-waarschuwing', (e) => e.hidden), exact);
+}
 const boekVan = (jaar) => (Number(jaar) === JAAR - 1 ? vorig : boek);
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
@@ -199,6 +208,7 @@ const shot = async (page, naam) => { if (SHOTS) await page.screenshot({ path: pa
   await kies(page, 'alles');
 
   await page.click('#tab-ib');
+  await controleerTarieven(page, JAAR);
   await shot(page, 'ib-1440');
   await page.click('#tab-btw');
 
@@ -256,6 +266,7 @@ if (HEEFT_VORIG) {
   gelijk('knop opent vorig jaar', await jaarNu(), JAAR - 1);
   gelijk('adres onthoudt het jaar', new URL(page.url()).search, `?jaar=${JAAR - 1}`);
   is('melding weg in het vorige jaar zelf', await page.$eval('#vorig-jaar', (e) => e.hidden));
+  await controleerTarieven(page, JAAR - 1);
   await page.click('.kw [data-status="ingediend"][data-kw="4"]');
   await page.waitForFunction(() => document.querySelector('.kw[aria-label="Kwartaal 4"] .badge').textContent === 'Ingediend', { timeout: 5000 });
   gelijk('status opgeslagen in het vorige jaar', [vorig.aangiften[4]?.ingediend, boek.aangiften[4]?.ingediend].join(), 'true,');

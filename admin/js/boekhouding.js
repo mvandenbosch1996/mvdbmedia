@@ -496,8 +496,9 @@
   function renderIb({ jaar, ib }) {
     const w = $("ib-waarschuwing");
     $("ib-filter-melding").hidden = !isDeel();
+    const { params: tarieven, tariefjaar } = B.parameters(state.jaar);
     w.hidden = !ib || ib.exact;
-    if (ib && !ib.exact) w.textContent = `Voor ${state.jaar} zijn nog geen tarieven en aftrekposten ingebouwd; de berekening gebruikt die van 2026.`;
+    if (ib && !ib.exact) w.textContent = `Voor ${state.jaar} zijn nog geen tarieven en aftrekposten ingebouwd; de berekening gebruikt die van ${tariefjaar}.`;
 
     const i = state.boek.instellingen;
     const form = $("form-instellingen");
@@ -528,7 +529,7 @@
       sectie("Ondernemersaftrek") +
       rij("Zelfstandigenaftrek", min(ib.zelfstandigenaftrek)) +
       rij("Startersaftrek", min(ib.startersaftrek)) +
-      rij("MKB-winstvrijstelling 12,7%", min(ib.mkbVrijstelling)) +
+      rij(`MKB-winstvrijstelling ${pct(tarieven.mkbVrijstelling)}`, min(ib.mkbVrijstelling)) +
       rij("<strong>Belastbare winst</strong>", `<strong>${euro(ib.belastbaar)}</strong>`) +
       sectie("Inkomstenbelasting box 1");
     for (const s of ib.schijven) {
@@ -539,14 +540,15 @@
       rij("Algemene heffingskorting", min(ib.algemeneHeffingskorting)) +
       rij("Arbeidskorting", min(ib.arbeidskorting)) +
       rij("<strong>Inkomstenbelasting</strong>", `<strong>${euro(ib.inkomstenbelasting)}</strong>`) +
-      rij("Bijdrage Zvw 4,85%", euro(ib.zvw)) +
+      rij(`Bijdrage Zvw ${pct(tarieven.zvw.perc)}`, euro(ib.zvw)) +
       rij("Totaal te betalen (indicatie)", euro(ib.totaal), "totaal") +
       rij(`<span class="klein">Gemiddeld ${pct(ib.effectief)} van de winst</span>`, "");
     $("ib-tabel").innerHTML = html;
 
     $("ib-noten").innerHTML =
       "<li>Indicatie op basis van de winst tot nu toe, voor een ondernemer onder de AOW-leeftijd zonder partner, overige inkomsten of andere aftrekposten (KIA, FOR, hypotheek).</li>" +
-      "<li>Tarieven en bedragen 2026: Belastingdienst. De heffing is inclusief premies volksverzekeringen (35,75% in de eerste schijf). De Zvw-bijdrage wordt apart opgelegd.</li>" +
+      `<li>Tarieven en bedragen ${tariefjaar}: Belastingdienst. De heffing is inclusief premies volksverzekeringen (${pct(tarieven.schijven[0].tarief)} in de eerste schijf). De Zvw-bijdrage wordt apart opgelegd.</li>` +
+      (tarieven.opmerking ? `<li>${esc(tarieven.opmerking)}</li>` : "") +
       "<li>Investeringen boven € 450 per stuk schrijf je af in plaats van ze in één keer als kosten te nemen; houd daar rekening mee bij het invoeren van kosten.</li>" +
       "<li>Geen belastingadvies. Laat de definitieve aangifte controleren door een boekhouder of de Belastingdienst.</li>";
   }

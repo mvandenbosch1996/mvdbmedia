@@ -4,8 +4,10 @@
 (function (root) {
   "use strict";
 
-  // Belastingparameters. Bronnen: Belastingdienst / Belastingplan 2026.
-  // Voor andere jaren is niets bekend; dan geldt 2026 met een waarschuwing in de UI.
+  // Belastingparameters per jaar, onder de AOW-leeftijd. Bronnen: Belastingdienst (tarieven en heffingskortingen,
+  // percentages Zvw), KvK en Ondernemersplein; 2027 volgens het Belastingplan dat op 15 december 2026 is aangenomen.
+  // Voor een jaar dat ontbreekt geldt het dichtstbijzijnde bekende jaar, met een waarschuwing in de UI.
+  // Een nieuw jaar toevoegen is genoeg: teksten en percentages op de pagina volgen vanzelf.
   const PARAMS = {
     2026: {
       zelfstandigenaftrek: 1200,
@@ -24,6 +26,25 @@
         { tot: 132920, basis: 5685, perc: -0.0651, vanaf: 45592 },
       ],
       zvw: { perc: 0.0485, max: 79409 },
+    },
+    2027: {
+      zelfstandigenaftrek: 900,
+      startersaftrek: 10,
+      mkbVrijstelling: 0.127,
+      schijven: [
+        { tot: 39337, tarief: 0.3584 },
+        { tot: 80819, tarief: 0.3802 },
+        { tot: Infinity, tarief: 0.495 },
+      ],
+      algemeneHeffingskorting: { max: 3164, drempel: 30910, afbouw: 0.0634 },
+      arbeidskorting: [
+        { tot: 12438, basis: 0, perc: 0.08273, vanaf: 0 },
+        { tot: 26865, basis: 1029, perc: 0.30297, vanaf: 12438 },
+        { tot: 47784, basis: 5400, perc: 0.01869, vanaf: 26865 },
+        { tot: 136740, basis: 5791, perc: -0.0651, vanaf: 47784 },
+      ],
+      zvw: { perc: 0.0502, max: 82543 },
+      opmerking: "De startersaftrek is in 2027 nog maar € 10 en vervalt vanaf 2028.",
     },
   };
   const BASISJAAR = 2026;
@@ -55,9 +76,11 @@
     return m >= 1 && m <= 12 ? Math.ceil(m / 3) : 0;
   }
 
+  // tariefjaar = het jaar waarvan de tarieven echt gebruikt worden; gelijk aan jaar als exact waar is.
   function parameters(jaar) {
-    const exact = !!PARAMS[jaar];
-    return { params: PARAMS[exact ? jaar : BASISJAAR], exact };
+    const bekend = Object.keys(PARAMS).map(Number);
+    const tariefjaar = Math.min(Math.max(Number(jaar) || BASISJAAR, Math.min(...bekend)), Math.max(...bekend));
+    return { params: PARAMS[tariefjaar], exact: !!PARAMS[jaar], tariefjaar };
   }
 
   // Uiterste aangiftedatum: einde van de maand na afloop van het kwartaal.

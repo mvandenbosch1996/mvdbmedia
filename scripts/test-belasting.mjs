@@ -170,6 +170,27 @@ gelijk('AK nul bij hoge winst', B.arbeidskorting(140000, B.PARAMS[2026]), 0);
 gelijk('Zvw maximum', r.zvw, B.rond(79409 * 0.0485));
 gelijk('AHK afgebouwd tot 0', B.algemeneHeffingskorting(90000, B.PARAMS[2026]), 0);
 
+// ---- inkomstenbelasting 2027 (met de hand nagerekend)
+const ib27 = (winst, o) => B.berekenInkomstenbelasting(winst, { urencriterium: true, starter: true, extraWinst: 0, ...o }, 2027);
+r = ib27(30000);
+gelijk('2027: aftrek 900 + 10', [r.zelfstandigenaftrek, r.startersaftrek, r.winstNaAftrek].join(), '900,10,29090');
+gelijk('2027: MKB en belastbaar', [r.mkbVrijstelling, r.belastbaar].join(), '3694.43,25396');
+gelijk('2027: bruto', r.bruto, 9101.93);
+gelijk('2027: kortingen', [r.algemeneHeffingskorting, r.arbeidskorting].join(), '3164,5441.59');
+gelijk('2027: IB, Zvw en totaal', [r.inkomstenbelasting, r.zvw, r.totaal].join(), '496.34,1274.88,1771.22');
+r = ib27(150000, { urencriterium: false });
+gelijk('2027: schijfgrenzen', r.schijven.map((s) => s.tot).join(), '39337,80819,Infinity');
+gelijk('2027: Zvw maximum', r.zvw, 4143.66);
+gelijk('2027: heffingskortingen op nul', [r.algemeneHeffingskorting, B.arbeidskorting(136741, B.PARAMS[2027])].join(), '0,0');
+gelijk('2026 blijft op de eigen tarieven', ib(30000, { starter: true }).totaal, 1129.52);
+for (const [jaar, p] of Object.entries(B.PARAMS)) {
+  const ak = p.arbeidskorting;
+  is(`${jaar}: arbeidskorting sluit per stap aan`, ak.every((s, i) => Math.abs(s.basis + s.perc * (s.tot - s.vanaf) - (ak[i + 1]?.basis ?? 0)) < 1 && (!i || s.vanaf === ak[i - 1].tot)));
+  is(`${jaar}: algemene heffingskorting is nul bij de hoogste schijf`, B.algemeneHeffingskorting(p.schijven[1].tot, p) < 5);
+}
+const pj = (j) => { const x = B.parameters(j); return [x.tariefjaar, x.exact].join(); };
+gelijk('tariefjaar: bekend jaar zelf, anders het dichtstbijzijnde', [2025, 2026, 2027, 2030].map(pj).join(' '), '2026,false 2026,true 2027,true 2027,false');
+
 // ---- validatie (server)
 const ok = V.schoonOmzet({ datum: '2026-07-01', omschrijving: ' Website ', netto: '1.250,50', tarief: '21' }, 2026);
 is('omzet geldig', ok.ok === true, JSON.stringify(ok));
